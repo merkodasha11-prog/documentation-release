@@ -1,0 +1,6 @@
+<Application x:Class="ReleaseBuilder.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Application.Resources><ResourceDictionary>
+  <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Themes/Light.xaml"/><ResourceDictionary Source="Themes/Controls.xaml"/></ResourceDictionary.MergedDictionaries>
+  <Style TargetType="Window"><Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource WindowBackground}"/><Setter Property="Icon" Value="pack://application:,,,/Assets/release-builder.ico"/><EventSetter Event="Loaded" Handler="Window_Loaded"/></Style>
+ </ResourceDictionary></Application.Resources>
+</Application>

@@ -1,0 +1,49 @@
+using System.Text.Json.Serialization;
+
+namespace ReleaseBuilder.Core;
+
+public enum BlockKind { Word, Graphics, Vr, Svr, Pdf }
+public sealed record StampPosition(double CenterX,double CenterY);
+
+public sealed class ReleaseBlock
+{
+    public bool Included { get; set; } = true;
+    public BlockKind Kind { get; set; }
+    public string Source { get; set; } = "";
+    public string Name { get; set; } = "";
+    [JsonIgnore] public string KindLabel => Kind switch { BlockKind.Word => "Word", BlockKind.Graphics => "Графика", BlockKind.Vr => "ВР", BlockKind.Svr => "СВР", _ => "PDF" };
+}
+
+public sealed class ReleaseOptions
+{
+    public SourceFolders SourceFolders { get; set; } = new();
+    public string Code { get; set; } = "";
+    public string ExpertWorkbook { get; set; } = "";
+    public string SummaryWorkbook { get; set; } = "";
+    public string EstimatorWorkbook { get; set; } = "";
+    public string SheetSet { get; set; } = "";
+    public string ReadyGraphicsPdf { get; set; } = "";
+    public string PreferredCadFormat { get; set; } = "DXF";
+    public string PdfDevice { get; set; } = "DWG To PDF.pc3";
+    public string PlotStyle { get; set; } = "monochrome.ctb";
+    public string MediaOverride { get; set; } = "";
+    public bool FallbackMissingPlotStyles { get; set; }
+    public string OptionalMissingImages { get; set; } = "";
+    public bool ForceGraphics { get; set; }
+    public bool AcceptReadyGraphics { get; set; }
+    public bool ReadyGraphicsAlreadyFormatted { get; set; }
+    public bool ShowAutoCad { get; set; }
+    public bool NumberPages { get; set; } = true;
+    public int FirstGraphicsNumber { get; set; }
+    public double NumberRightMm { get; set; } = 3;
+    public double NumberTopMm { get; set; } = 3;
+    public double StampRightMm { get; set; } = 7;
+    public double StampBottomMm { get; set; } = 22;
+    public string StampText { get; set; } = SignalStampText.Default;
+    public SignalStampColor StampFrameColor { get; set; } = SignalStampColor.Red;
+    public SignalStampColor StampTextColor { get; set; } = SignalStampColor.Red;
+    public double VersionOffsetMm { get; set; } = 5;
+    public double VersionTopMm { get; set; }
+    public Dictionary<string,StampPosition> StampPositions { get; set; } = [];
+    public List<ReleaseBlock> Blocks { get; set; } = [];
+}

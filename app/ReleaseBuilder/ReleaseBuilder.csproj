@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>ReleaseBuilder</AssemblyName>
+    <ApplicationIcon>Assets/release-builder.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>Выпуск документации</Product>
+    <Title>Выпуск документации</Title>
+    <AssemblyTitle>Выпуск документации</AssemblyTitle>
+    <InformationalVersion>1.0</InformationalVersion>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../ReleaseBuilder.Core/ReleaseBuilder.Core.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../ReleaseBuilder.Engine/ReleaseBuilder.Engine.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets/release-builder.ico"/>
+  </ItemGroup>
+  <!-- Keep the window icon a WPF resource. Content creates a conflicting pack-URI
+       mapping that relies on Assembly.Location, which is empty in a single-file EXE. -->
+  <Target Name="CopyShortcutIcon" AfterTargets="Publish">
+    <Copy SourceFiles="Assets/release-builder.ico" DestinationFiles="$(PublishDir)ReleaseBuilder.ico" />
+  </Target>
+  <ItemGroup><Content Include="../../docs/licenses/*" Link="Лицензии/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" /></ItemGroup>
+  <ItemGroup><Content Include="../../LICENSE" Link="Лицензии/ReleaseBuilder-MIT.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" /></ItemGroup>
+</Project>

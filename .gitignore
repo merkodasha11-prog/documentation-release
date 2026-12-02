@@ -1,0 +1,25 @@
+**/bin/
+**/obj/
+.vs/
+dist/
+*.user
+/Выпуск документации.lnk
+/.tools/
+
+# Local deliveries, working documents, diagnostics and backups
+/output/
+/Результаты/
+/Резервные копии/
+*.lnk
+*.log
+*.dmp
+*.bak
+.env
+.env.*
+!.env.example
+**/__pycache__/
+*.pyc
+
+# Project-specific settings are stored locally, never in source control
+profiles.json
+ui.json

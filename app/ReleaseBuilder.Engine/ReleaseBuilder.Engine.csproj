@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AutoCADDir Condition="'$(AutoCADDir)'==''">C:\Program Files\Autodesk\AutoCAD 2024</AutoCADDir></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Autodesk.AutoCAD.Interop"><HintPath>$(AutoCADDir)\Autodesk.AutoCAD.Interop.dll</HintPath><EmbedInteropTypes>true</EmbedInteropTypes><Private>false</Private></Reference>
+    <Reference Include="Autodesk.AutoCAD.Interop.Common"><HintPath>$(AutoCADDir)\Autodesk.AutoCAD.Interop.Common.dll</HintPath><EmbedInteropTypes>true</EmbedInteropTypes><Private>false</Private></Reference>
+    <ProjectReference Include="../ReleaseBuilder.Core/ReleaseBuilder.Core.csproj"/>
+    <PackageReference Include="PDFsharp-WPF" Version="6.2.4"/>
+    <PackageReference Include="PdfPig" Version="0.1.11"/>
+    <EmbeddedResource Include="../ReleaseBuilder.Cad2024/bin/Release/net48/ReleaseBuilder.Cad2024.dll" LogicalName="ReleaseBuilder.Cad2024.dll"/>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,68 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ReleaseBuilder.Core;
+
+namespace ReleaseBuilder;
+
+internal static class BackgroundUiChecks
+{
+    internal static void Run(string directory)
+    {
+        directory = Path.GetFullPath(directory); Directory.CreateDirectory(directory);
+        void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        var root = Path.Combine(directory, "fixture", "02_РД", "Тест");
+        Directory.CreateDirectory(Path.Combine(root, "PDF")); Directory.CreateDirectory(Path.Combine(root, "РЕД"));
+        var store = new ProfileStore(Path.Combine(directory, "profiles.json"));
+        var text = "Сигнальный экземпляр\nДля согласования\nБез заключения";
+        store.Save(new(root, Stage.Rd, true, true, "2", "2020-01-01", new() { Code = "ТЕСТ-КЖ1", StampText = text }));
+        store.Save(new("C:/Unrelated", Stage.Pd, false, false, "", "2020-01-01", new() { Code = "UNRELATED" }));
+        // No Show/ShowDialog or native window handles: test only detached visual trees.
+        var main = new MainWindow(true, store); main.InspectForPreview(root, true);
+        Require(main.VersionDate.SelectedDate == DateTime.Today, "Saved date replaced today's default");
+        Require(main.MainStampPreview.Text == text, "Preview did not load saved text");
+        var chosenDate = DateTime.Today.AddDays(-14);
+        main.VersionDate.SelectedDate = chosenDate;
+        main.FrameColorPicker.SelectedColor = SignalStampColor.Green;
+        main.TextColorPicker.SelectedColor = SignalStampColor.Blue;
+        var saved = store.Load().Single(p => p.Root == root);
+        Require(saved.Release!.StampFrameColor == SignalStampColor.Green && saved.Release.StampTextColor == SignalStampColor.Blue, "UI did not persist independent colors");
+        Require(saved.VersionDate == chosenDate.ToString("yyyy-MM-dd"), "Changing colors replaced manual date");
+        Require(main.MainStampPreview.FrameColor == SignalStampColor.Green && main.MainStampPreview.TextColor == SignalStampColor.Blue, "Preview colors differ from selection");
+        main.InspectForPreview(root, true);
+        Require(main.VersionDate.SelectedDate == chosenDate, "Same-project inspection replaced manual date");
+        var reopened = new MainWindow(true, store); reopened.InspectForPreview(root, true);
+        Require(reopened.VersionDate.SelectedDate == DateTime.Today, "Reopening did not suggest today");
+        Require(reopened.FrameColorPicker.SelectedColor == SignalStampColor.Green && reopened.TextColorPicker.SelectedColor == SignalStampColor.Blue, "Reopening lost colors");
+        Require(reopened.MainStampPreview.Text == text, "Reopening lost stamp text");
+        Require(store.Load().Single(p => p.Root == "C:/Unrelated").Release!.Code == "UNRELATED", "Unrelated profile changed");
+        foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
+        {
+            ThemeManager.Apply(theme, false);
+            foreach (var width in new[] { 1120, 900 })
+            {
+                var content = (FrameworkElement)reopened.Content;
+                content.Measure(new Size(width, 1200)); content.Arrange(new Rect(0, 0, width, 1200)); content.UpdateLayout();
+                var card = reopened.ReleaseParametersCard;
+                Require(card.ActualWidth > 0 && card.ActualHeight > 0, "Parameters card was not laid out");
+                Render(card, Path.Combine(directory, $"parameters-{theme}-{width}.png"));
+            }
+        }
+        File.WriteAllText(Path.Combine(directory, "verification.json"), JsonSerializer.Serialize(new {
+            Today = DateTime.Today, ManualDate = chosenDate, SavedColorsVerified = true,
+            TodayOnReopeningVerified = true, ManualDateOnRecheckVerified = true, UnrelatedProfilePreserved = true,
+            DetachedRendering = true, NativeWindowsShown = false
+        }, new JsonSerializerOptions { WriteIndented = true }));
+    }
+    private static void Render(FrameworkElement element, string output)
+    {
+        var width = (int)Math.Ceiling(element.ActualWidth); var height = (int)Math.Ceiling(element.ActualHeight);
+        var visual = new DrawingVisual();
+        using (var drawing = visual.RenderOpen()) drawing.DrawRectangle(new VisualBrush(element), null, new Rect(0, 0, width, height));
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32); bitmap.Render(visual);
+        var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(output); png.Save(stream);
+    }
+}

@@ -1,0 +1,35 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <SolidColorBrush x:Key="WindowBackground" Color="#F4F7FB"/>
+ <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="SurfaceAlt" Color="#F0F4F9"/>
+ <SolidColorBrush x:Key="Input" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="Ink" Color="#18283B"/>
+ <SolidColorBrush x:Key="Muted" Color="#52667A"/>
+ <SolidColorBrush x:Key="Line" Color="#DCE4ED"/>
+ <SolidColorBrush x:Key="GridLine" Color="#E5EBF2"/>
+ <SolidColorBrush x:Key="Hover" Color="#EDF3FA"/>
+ <SolidColorBrush x:Key="Selected" Color="#E5EEFA"/>
+ <SolidColorBrush x:Key="Primary" Color="#245C96"/>
+ <SolidColorBrush x:Key="PrimaryInk" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="IconActive" Color="#245C96"/>
+ <SolidColorBrush x:Key="InfoBackground" Color="#E8F0FA"/>
+ <SolidColorBrush x:Key="ErrorBackground" Color="#FCEBE9"/>
+ <SolidColorBrush x:Key="ErrorText" Color="#A32A20"/>
+ <SolidColorBrush x:Key="WarningText" Color="#9D5715"/>
+ <SolidColorBrush x:Key="ScrollThumb" Color="#B6C3D3"/>
+ <SolidColorBrush x:Key="ScrollHover" Color="#8B9DB4"/>
+ <SolidColorBrush x:Key="PreviewBackdrop" Color="#CAD1D9"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#18283B"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#18283B"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightBrushKey}" Color="#F0F4F9"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkBrushKey}" Color="#DCE4ED"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.MenuBrushKey}" Color="#FFFFFF"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.MenuTextBrushKey}" Color="#18283B"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#E5EEFA"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#18283B"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="#52667A"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#E5EEFA"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#18283B"/>
+</ResourceDictionary>
