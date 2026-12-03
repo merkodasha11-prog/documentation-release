@@ -3,7 +3,7 @@ Unicode true
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
 
-Name "Выпуск документации 1.0"
+Name "Выпуск документации ${APP_VERSION}"
 OutFile "${OUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\ReleaseBuilder"
 RequestExecutionLevel user
@@ -12,16 +12,16 @@ SetCompressorDictSize 32
 BrandingText "Выпуск документации"
 Icon "${APP_DIR}\ReleaseBuilder.ico"
 UninstallIcon "${APP_DIR}\ReleaseBuilder.ico"
-VIProductVersion "1.0.0.0"
+VIProductVersion "${APP_VERSION}.0"
 VIAddVersionKey /LANG=1049 "ProductName" "Выпуск документации"
 VIAddVersionKey /LANG=1049 "FileDescription" "Установщик приложения «Выпуск документации»"
-VIAddVersionKey /LANG=1049 "FileVersion" "1.0"
+VIAddVersionKey /LANG=1049 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1049 "LegalCopyright" "Выпуск документации"
 
 !define MUI_ABORTWARNING
 !define MUI_ICON "${APP_DIR}\ReleaseBuilder.ico"
 !define MUI_UNICON "${APP_DIR}\ReleaseBuilder.ico"
-!define MUI_WELCOMEPAGE_TITLE "Выпуск документации 1.0"
+!define MUI_WELCOMEPAGE_TITLE "Выпуск документации ${APP_VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "Печать документов, сборка томов и комплектов в PDF, подготовка архива передачи.$\r$\n$\r$\nПриложение устанавливается для текущего пользователя. Для печати нужны Microsoft Word, Excel и AutoCAD 2024."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -95,7 +95,7 @@ Section "Приложение"
   CreateShortcut "$SMPROGRAMS\Выпуск документации\Удалить приложение.lnk" "$INSTDIR\Удалить приложение.exe"
   !insertmacro SaveShortcutTime "$SMPROGRAMS\Выпуск документации\Удалить приложение.lnk" "Uninstall"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ReleaseBuilder" "DisplayName" "Выпуск документации"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ReleaseBuilder" "DisplayVersion" "1.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ReleaseBuilder" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ReleaseBuilder" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ReleaseBuilder" "UninstallString" '$\"$INSTDIR\Удалить приложение.exe$\"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ReleaseBuilder" "DisplayIcon" "$INSTDIR\ReleaseBuilder.ico"

@@ -12,6 +12,10 @@ internal static class Program
         try
         {
             if(args is ["--check-source-folders"]) { SourceFolderChecks.Run(); return 0; }
+            if(args is ["--check-missing-references"]) { MissingReferenceChecks.Run(); return 0; }
+            if(args is ["--check-renamed-documents"]) { RenamedDocumentChecks.Run(); return 0; }
+            if(args is ["--check-source-reconciliation"]) { SourceReconciliationChecks.Run(); return 0; }
+            if(args is ["--inspect-renamed-project",var renamedRoot,var renamedProfiles]) {RenamedDocumentChecks.InspectSavedProject(renamedRoot,renamedProfiles);return 0;}
             if(args is ["--check-stamp-text", var stampDirectory]) { StampTextChecks.Run(Path.GetFullPath(stampDirectory)); return 0; }
             if(args.Length==3&&args[0]=="--commit-prepared")
             {
@@ -128,10 +132,8 @@ internal static class Program
             if(args.Length>=3 && args[0]=="--check-package-policy")
             {
                 var request=JsonSerializer.Deserialize<ReleaseRequest>(File.ReadAllText(args[2]))!;
-                ReleaseEngine.ValidateTransmittalAssets(args[1],request.Options);
-                request.Options.OptionalMissingImages="";
-                try {ReleaseEngine.ValidateTransmittalAssets(args[1],request.Options);throw new Exception("Проверка приняла отсутствующий логотип без разрешения.");}
-                catch(InvalidOperationException ex) when(ex.Message.Contains("Company_logo.png")) {Console.WriteLine("Проверка зависимостей: согласованный пропуск принят, несогласованный пропуск отклонён.");}
+                var missing=ReleaseEngine.ValidateTransmittalAssets(args[1],request.Options);
+                Console.WriteLine("Отсутствующие зависимости зарегистрированы без остановки выпуска:\n"+string.Join("\n",missing));
                 return 0;
             }
             if(args.Length>=2 && args[0]=="--cad-flow")

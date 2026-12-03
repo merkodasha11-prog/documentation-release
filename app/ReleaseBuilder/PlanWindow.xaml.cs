@@ -55,20 +55,41 @@ public partial class PlanWindow : Window
             if (!blocks.Any(b => string.Equals(b.Source, path, StringComparison.OrdinalIgnoreCase)))
                 blocks.Add(new() { Kind = Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase) ? BlockKind.Pdf : BlockKind.Word, Source = path, Name = Path.GetFileNameWithoutExtension(path) });
     }
+    private void Replace_Click(object sender, RoutedEventArgs e)
+    {
+        if (BlocksGrid.SelectedItem is not ReleaseBlock block || block.Kind is not (BlockKind.Word or BlockKind.Pdf))
+        { ErrorText.Text = "Выберите строку Word или PDF, для которой нужно заменить исходник."; return; }
+        var dialog = new OpenFileDialog { Filter = block.Kind == BlockKind.Word ? "Word|*.docx;*.doc" : "PDF|*.pdf", CheckFileExists = true, InitialDirectory = inspection.EditableFolder };
+        if (dialog.ShowDialog(this) != true) return;
+        var existing = blocks.FirstOrDefault(b => !ReferenceEquals(b, block) && string.Equals(b.Source, dialog.FileName, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            // A fully renamed legacy document may already have been discovered
+            // as new. Keep the selected old row's order, inclusion and stamp.
+            if (File.Exists(block.Source)) { ErrorText.Text = "Этот файл уже есть в составе. Выберите другой файл."; return; }
+            blocks.Remove(existing);
+        }
+        PlanService.ReplaceDocument(Options, block, dialog.FileName); BlocksGrid.Items.Refresh();
+    }
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
-        inspection = WorkspaceInspector.Inspect(inspection.Root, inspection.Stage, Options.SourceFolders);
-        PlanService.ReconcileSources(inspection, Options);
-        DataContext = null; DataContext = Options;
+        BlocksGrid.CommitEdit(DataGridEditingUnit.Cell,true);BlocksGrid.CommitEdit(DataGridEditingUnit.Row,true);
+        Options.Blocks=blocks.ToList();
+        inspection = PlanService.InspectSources(inspection.Root, inspection.Stage, Options);
+        PlanService.ReconcileSources(inspection, Options,true);
         foreach (var item in PlanService.Create(inspection).Blocks)
-            if (!blocks.Any(b => b.Kind == item.Kind && (item.Kind is not (BlockKind.Word or BlockKind.Pdf) || string.Equals(b.Source, item.Source, StringComparison.OrdinalIgnoreCase)))) blocks.Add(item);
-        ErrorText.Text = "Добавлены новые документы. Проверьте их положение в общем PDF.";
+            if (!Options.Blocks.Any(b => b.Kind == item.Kind && (item.Kind is not (BlockKind.Word or BlockKind.Pdf) || string.Equals(b.Source, item.Source, StringComparison.OrdinalIgnoreCase)))) Options.Blocks.Add(item);
+        blocks.Clear();foreach(var item in Options.Blocks)blocks.Add(item);
+        DataContext = null; DataContext = Options;
+        BlocksGrid.Items.Refresh();
+        ErrorText.Text = "Состав обновлён по текущим именам файлов. Проверьте порядок документов.";
     }
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         BlocksGrid.CommitEdit(DataGridEditingUnit.Cell, true); BlocksGrid.CommitEdit(DataGridEditingUnit.Row, true);
         if (HasValidationError(this)) { ErrorText.Text = "Проверьте числовые параметры: в выделенных полях неверные значения."; return; }
         Options.Code = Options.Code.Trim(); Options.PreferredCadFormat = FormatInput.SelectedItem as string ?? "DXF"; Options.Blocks = blocks.ToList();
+        Options.ManualCode = !string.Equals(Options.Code, inspection.Code, StringComparison.OrdinalIgnoreCase);
         // Incomplete configurations can be saved; release validation runs before any export.
         DialogResult = true;
     }

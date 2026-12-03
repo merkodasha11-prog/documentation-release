@@ -21,9 +21,11 @@ namespace ReleaseBuilder.Cad2024
             public readonly List<string> SearchPaths = new List<string>();
             public readonly List<AssetReplacement> Replacements = new List<AssetReplacement>();
             private readonly XElement messages;
+            private readonly XElement result;
             public string[] Notes => messages.Elements("Message").Select(m=>m.Value).ToArray();
             public DependencyPolicy(XElement job, XElement result)
             {
+                this.result=result;
                 FallbackStyles = string.Equals((string)job.Attribute("fallbackStyles"),"true",StringComparison.OrdinalIgnoreCase);
                 Style = (string)job.Attribute("style") ?? "monochrome.ctb";
                 OptionalImages = new HashSet<string>(((string)job.Attribute("optionalImages") ?? "").Split(new[]{';','\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()),StringComparer.OrdinalIgnoreCase);
@@ -39,6 +41,7 @@ namespace ReleaseBuilder.Cad2024
                     if (!SearchPaths.Contains(path,StringComparer.OrdinalIgnoreCase)) SearchPaths.Add(path);
             }
             public void Message(string message) { messages.Add(new XElement("Message", message)); }
+            public void Missing(string path) { MissingReference(result,path,""); Message("Отсутствующая зависимость пропущена: "+path); }
         }
         private sealed class AssetReplacement
         {
@@ -213,14 +216,8 @@ namespace ReleaseBuilder.Cad2024
         private static bool IsInsidePackage(string file,string root) => Path.GetFullPath(file).StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
         private static string PackagedDrawing(string raw,string sheetSetFolder,string package)
         {
-            if (!Path.IsPathRooted(raw))
-            {
-                var relative=Path.GetFullPath(Path.Combine(sheetSetFolder,raw));
-                if (IsInsidePackage(relative,package) && File.Exists(relative)) return relative;
-            }
-            var candidates=Directory.EnumerateFiles(package,"*.dwg",SearchOption.AllDirectories).Where(p=>string.Equals(Path.GetFileName(p),Path.GetFileName(raw),StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (candidates.Length!=1) throw new InvalidOperationException("Нельзя однозначно сопоставить лист подшивки с передаваемым DWG: " + raw);
-            return candidates[0];
+            return TryPackagedDrawing(raw,sheetSetFolder,package)
+                ?? throw new InvalidOperationException("Не найден основной лист подшивки в передаваемом пакете: " + raw);
         }
         private static void NormalizePackagedSheetSet(string sheetSet,string package)
         {

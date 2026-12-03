@@ -14,9 +14,11 @@ public sealed record FileUpdate(string Source, string Target, string? PreviousHa
 public sealed record PreparedRelease(string Pdf, string Zip, string TransferDirectory, string Log, int PageCount, IReadOnlyList<FileUpdate> Updates)
 {
     public bool NeedsReplacement => Updates.Any(p => p.Transfer && p.PreviousHash is not null);
+    public IReadOnlyList<MissingReference> MissingFiles { get; init; } = [];
+    public string WarningSummary => MissingReferenceWarnings.Summary(MissingFiles);
 }
 
-internal sealed record GraphicsManifest(string Signature, string CleanHash, string ExposedPath, string ExposedHash, string[] Dependencies, bool Formatted);
+internal sealed record GraphicsManifest(string Signature, string CleanHash, string ExposedPath, string ExposedHash, string[] Dependencies, bool Formatted, MissingReference[]? MissingFiles = null);
 
 public sealed class ReleaseEngine
 {
@@ -40,9 +42,11 @@ public sealed class ReleaseEngine
 
     private PreparedRelease Prepare(ReleaseRequest request, IProgress<ReleaseProgress> progress, CancellationToken cancellation,Func<StampPreview,Task<bool>>? placeStamps)
     {
-        var inspection = WorkspaceInspector.Inspect(request.Workspace.Root, request.Workspace.Stage, request.Options.SourceFolders);
+        var inspection = PlanService.InspectSources(request.Workspace.Root, request.Workspace.Stage, request.Options);
         var options = request.Options;
         PlanService.ReconcileSources(inspection, options);
+        if (options.PendingSourceChanges.Count > 0)
+            throw new InvalidOperationException("Исходники изменились после подтверждения состава. Повторите сборку и проверьте изменения в окне сверки.");
         var validation = PlanService.Validate(inspection, options, request.AddVersion, request.Version);
         if (validation.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, validation));
         if (request.SignalStamp) SignalStampLayout.Create(options.StampText);
@@ -130,7 +134,8 @@ public sealed class ReleaseEngine
                     }
                 }
                 var localInputs = GraphicInputs(inspection, options);
-                dependencies = localInputs.Concat(dependencies).Concat(options.SheetSet!="" ? previous?.Dependencies ?? [] : []).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                cad.Warnings.DropPackageAliases(job);
+                dependencies = localInputs.Concat(dependencies).Concat(cad.Warnings.Files.Select(f=>f.Path).Where(p=>Path.IsPathRooted(p)&&!IsInside(p,job))).Concat(previous?.Dependencies ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 foreach(var source in dependencies.Where(File.Exists)) baseline.TryAdd(source,HashFile(source));
                 graphicsSignature = Signature(dependencies, options);
                 var readyExists = File.Exists(options.ReadyGraphicsPdf);
@@ -142,6 +147,7 @@ public sealed class ReleaseEngine
                 {
                     Log("Графика актуальна: исходники, зависимости и параметры публикации совпадают.");
                     CopyFile(cachedGraphics, graphicsPdf); rawFormatted = previous!.Formatted;
+                    foreach(var missing in previous.MissingFiles ?? []) cad.Warnings.Add(missing.Path,missing.ReferencedBy);
                 }
                 else if (!options.ForceGraphics && readyExists && options.AcceptReadyGraphics)
                 {
@@ -172,6 +178,13 @@ public sealed class ReleaseEngine
                         var plotSources = options.PreferredCadFormat == "DWG"
                             ? sources.Select(source => FindPackagedDrawing(graphPackage, source)).ToArray() : sources;
                         var result = cad.Execute("PlotFiles", printed, "", plotSources, options.PdfDevice, options.PlotStyle, options.MediaOverride, job, cancellation, options);
+                        foreach(var file in result.Element("SourceHashes")?.Elements("File") ?? [])
+                        {
+                            var path=(string)file.Attribute("path")!;
+                            if(IsInside(path,job)) continue;
+                            baseline.TryAdd(path,((string)file.Attribute("sha256")!).Replace("-",""));
+                            dependencies=dependencies.Append(path).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                        }
                         separateGraphics.AddRange(result.Element("Pdfs")!.Elements("Pdf").Select(p => (string)p.Attribute("path")!));
                         PdfService.MergeRaw(separateGraphics, graphicsPdf);
                     }
@@ -186,10 +199,18 @@ public sealed class ReleaseEngine
                     foreach(var file in packaged.Element("SourceHashes")?.Elements("File") ?? []) baseline.TryAdd((string)file.Attribute("path")!,((string)file.Attribute("sha256")!).Replace("-",""));
                     ExtractGraphicsPackage(graphicArchive,graphPackage);
                     RestoreMissingPlotStyles(graphPackage,options,Log);
-                    ValidateTransmittalAssets(graphPackage,options);
+                    foreach(var missing in ValidateTransmittalAssets(graphPackage,options)) cad.Warnings.Add(missing,Path.Combine(graphPackage,"Отчёт eTransmit"));
                     cad.Execute("VerifyPackage",graphPackage,options.SheetSet,sources,options.PdfDevice,options.PlotStyle,options.MediaOverride,job,cancellation,options);
                     dependencies=dependencies.Concat(baseline.Keys.Where(p=>!inputPaths.Contains(p,StringComparer.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                     graphicsSignature=Signature(dependencies,options);
+                }
+                cad.Warnings.DropPackageAliases(job);
+                dependencies=dependencies.Concat(cad.Warnings.Files.Select(f=>f.Path).Where(p=>Path.IsPathRooted(p)&&!IsInside(p,job))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                graphicsSignature=Signature(dependencies,options);
+                if(cad.Warnings.Files.Count>0)
+                {
+                    File.WriteAllText(Path.Combine(graphPackage,"Readme_отсутствующие_ссылки.txt"),cad.Warnings.Details(),Encoding.UTF8);
+                    Log(cad.Warnings.Details());
                 }
                 options.ReadyGraphicsAlreadyFormatted = rawFormatted;
                 parts.Add(new(included.Single(b => b.Kind == BlockKind.Graphics), graphicsPdf));
@@ -248,13 +269,13 @@ public sealed class ReleaseEngine
             if (graphicsPdf is not null && graphicsSignature is not null)
             {
                 var graphicOutput = Path.Combine(inspection.PdfFolder!, partsName, Path.GetFileName(graphicsPdf));
-                var manifest = new GraphicsManifest(graphicsSignature, HashFile(graphicsPdf), graphicOutput, HashFile(graphicsPdf), dependencies, rawFormatted);
+                var manifest = new GraphicsManifest(graphicsSignature, HashFile(graphicsPdf), graphicOutput, HashFile(graphicsPdf), dependencies, rawFormatted, cad.Warnings.Files.ToArray());
                 var stagedManifest = Path.Combine(job, "graphics.json"); File.WriteAllText(stagedManifest, JsonSerializer.Serialize(manifest, Json));
                 Add(graphicsPdf, cachedGraphics); Add(stagedManifest, manifestPath);
                 options.ReadyGraphicsPdf = graphicOutput;
             }
             Phase($"Готово к сохранению: {pages} страниц", 100);
-            return new(finalPdf, zip, transfer, logPath, pages, updates);
+            return new(finalPdf, zip, transfer, logPath, pages, updates) { MissingFiles = cad.Warnings.Files.ToArray() };
         }
         catch (OperationCanceledException)
         {
@@ -368,24 +389,23 @@ public sealed class ReleaseEngine
             log(note);
         }
     }
-    internal static void ValidateTransmittalAssets(string directory,ReleaseOptions options)
+    internal static string[] ValidateTransmittalAssets(string directory,ReleaseOptions options)
     {
         var present=Directory.EnumerateFiles(directory,"*",SearchOption.AllDirectories).Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var allowed=options.OptionalMissingImages.Split([';','\r','\n'],StringSplitOptions.RemoveEmptyEntries).Select(p=>p.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var missing=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var report in Directory.EnumerateFiles(directory,"*.txt",SearchOption.AllDirectories))
         {
             var text=File.ReadAllText(report).Replace("\r", "");
-            var section=Regex.Match(text,@"(?ims)^(?:Не обнаружены следующие файлы:|Missing files:|The following files could not be found:)\s*(.*?)(?=^(?:Примечания для пользователей:|Notes for users:)|\z)");
+            var section=Regex.Match(text,@"(?ims)^(?:Не обнаружены следующие файлы:|Не найдены следующие файлы:|Missing files:|The following files could not be found:)\s*(.*?)(?=^(?:Примечания для пользователей:|Notes for users:)|\z)");
             if(!section.Success) continue;
             foreach(var line in section.Groups[1].Value.Split('\n',StringSplitOptions.RemoveEmptyEntries).Select(p=>p.Trim()).Where(p=>p!=""))
             {
                 var name=Path.GetFileName(line.Replace('/', '\\'));
-                if(present.Contains(name) || allowed.Contains(name)) continue;
+                if(present.Contains(name)) continue;
                 missing.Add(line);
             }
         }
-        if(missing.Count>0) throw new InvalidOperationException("eTransmit не включил обязательные зависимости:\n"+string.Join("\n",missing));
+        return missing.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
     }
     private static string[] GraphicInputs(WorkspaceInspection inspection, ReleaseOptions options)
     {
@@ -405,7 +425,7 @@ public sealed class ReleaseEngine
             foreach (var file in EnumerateInputs(dir)) yield return file;
         }
     }
-    private static string Signature(IEnumerable<string> files, ReleaseOptions options)
+    internal static string Signature(IEnumerable<string> files, ReleaseOptions options)
     {
         var text = JsonSerializer.Serialize(new { Module = CadBridge.ModuleFingerprint, options.SheetSet, options.PreferredCadFormat, options.PdfDevice, options.PlotStyle, options.MediaOverride, options.FallbackMissingPlotStyles, options.OptionalMissingImages });
         foreach (var file in files.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))

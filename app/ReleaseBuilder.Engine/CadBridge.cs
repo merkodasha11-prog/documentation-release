@@ -25,6 +25,7 @@ internal sealed class CadBridge : IDisposable
     private readonly bool sheetSetUi;
     private Process? ownedProcess;
     private bool failed;
+    internal MissingReferenceWarnings Warnings { get; } = new();
     private string? openedSheetSet;
     private TransmittalDialog? activeTransmittal;
     private readonly List<object> ownedDocuments=[];
@@ -165,6 +166,7 @@ internal sealed class CadBridge : IDisposable
         loaded = true;
         openedSheetSet = sheetSet;
         var result = XDocument.Load(resultPath).Root!;
+        Warnings.Read(result);
         foreach (var message in result.Element("Messages")?.Elements("Message") ?? []) log(message.Value);
         if (!bool.TryParse((string?)result.Attribute("success"), out var success) || !success)
         {

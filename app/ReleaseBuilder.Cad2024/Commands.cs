@@ -72,6 +72,7 @@ namespace ReleaseBuilder.Cad2024
                 else if (action == "VerifyPackage")
                 {
                     var folder=(string)job.Attribute("output");
+                    StripMissingPackagedReferences(folder,result);
                     foreach(var drawing in Directory.EnumerateFiles(folder,"*.dwg",SearchOption.AllDirectories)) CheckBoundCopy(drawing);
                 }
                 else if (action == "PlotFiles") PlotFiles(job, result);
@@ -79,7 +80,7 @@ namespace ReleaseBuilder.Cad2024
                 {
                     var notes=new XElement("Messages"); result.Add(notes);
                     var prepared=(string)job.Attribute("output");
-                    BindPackagedDrawings(prepared,message=>notes.Add(new XElement("Message",message)));
+                    BindPackagedDrawings(prepared,message=>notes.Add(new XElement("Message",message)),result);
                     foreach (var drawing in Directory.EnumerateFiles(prepared,"*.dwg",SearchOption.AllDirectories)) CheckBoundCopy(drawing);
                 }
                 else throw new InvalidOperationException("Неизвестная операция AutoCAD: " + action);
@@ -173,9 +174,7 @@ namespace ReleaseBuilder.Cad2024
                 graph = operation.getTransmittalGraphInterface();
                 var dependencies = new XElement("Dependencies");
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var missing = new List<string>();
-                WalkDependency(graph.getRoot(), dependencies, seen, missing, operation, policy);
-                if (missing.Count > 0) throw new InvalidOperationException("Не найдены зависимости подшивки:\n" + string.Join("\n", missing));
+                WalkDependency(graph.getRoot(), dependencies, seen, operation, policy);
                 var hashes = dependencies.Elements("File").Select(f=>f.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(f=>f,FileHash,StringComparer.OrdinalIgnoreCase);
                 result.SetAttributeValue("step", "Формирование пакета eTransmit");
                 operation.createTransmittalPackage();
@@ -185,7 +184,7 @@ namespace ReleaseBuilder.Cad2024
                     if (!File.Exists(item.Key) || FileHash(item.Key) != item.Value) throw new InvalidOperationException("Исходник изменился при упаковке eTransmit: " + item.Key);
                 RepairPackagedDrawings(output, policy);
                 result.SetAttributeValue("step", "Привязка DWG-ссылок в передаваемых копиях");
-                BindPackagedDrawings(output,policy.Message);
+                BindPackagedDrawings(output,policy.Message,result);
                 result.SetAttributeValue("step", "Проверка передаваемых чертежей");
                 foreach (var drawing in Directory.EnumerateFiles(output, "*.dwg", SearchOption.AllDirectories)) CheckBoundCopy(drawing);
                 if (dst != "")
@@ -207,29 +206,8 @@ namespace ReleaseBuilder.Cad2024
             }
         }
 
-        private static string FileHash(string path)
-        {
-            using (var stream = File.OpenRead(path))
-            using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(stream));
-        }
-        private static void CheckBoundCopy(string path)
-        {
-            using (var db = new Database(false, true))
-            {
-                db.ReadDwgFile(path, FileOpenMode.OpenForReadAndAllShare, true, null);
-                using (var transaction = db.TransactionManager.StartTransaction())
-                {
-                    var blocks = (BlockTable)transaction.GetObject(db.BlockTableId, OpenMode.ForRead);
-                    foreach (ObjectId id in blocks)
-                    {
-                        var record = (BlockTableRecord)transaction.GetObject(id, OpenMode.ForRead);
-                        if (record.IsFromExternalReference) throw new InvalidOperationException("В передаваемой копии после привязки осталась DWG-ссылка «" + record.Name + "»: " + path);
-                    }
-                }
-            }
-        }
 
-        private static void WalkDependency(Tx.ITransmittalFile file, XElement target, HashSet<string> seen, List<string> missing, Tx.ITransmittalOperation operation, DependencyPolicy policy)
+        private static void WalkDependency(Tx.ITransmittalFile file, XElement target, HashSet<string> seen, Tx.ITransmittalOperation operation, DependencyPolicy policy)
         {
             if (file == null) return;
             string path = Convert.ToString(file.sourcePath, CultureInfo.InvariantCulture) ?? "";
@@ -255,17 +233,16 @@ namespace ReleaseBuilder.Cad2024
                         target.Add(new XElement("File", fallback));
                         policy.Message("Стиль «" + Path.GetFileName(path) + "» заменяется на «" + Path.GetFileName(fallback) + "» в передаваемых копиях.");
                     }
-                    else if (IsImage(path) && (policy.OptionalImages.Contains(Path.GetFileName(path)) || IsUnusedImage(file, path)))
+                    else
                     {
                         file.includeInTransmittal = 0;
-                        policy.OmittedImages.Add(Path.GetFileName(path));
-                        policy.Message("Отсутствующее изображение исключено из передаваемых копий: " + path);
+                        if (IsImage(path)) policy.OmittedImages.Add(Path.GetFileName(path));
+                        policy.Missing(path);
                     }
-                    else missing.Add(path);
                 }
             }
             int count = Convert.ToInt32(file.numberOfDependents, CultureInfo.InvariantCulture);
-            for (int i = 0; i < count; i++) WalkDependency(file.getDependent(i), target, seen, missing, operation, policy);
+            for (int i = 0; i < count; i++) WalkDependency(file.getDependent(i), target, seen, operation, policy);
         }
 
         private static void Publish(XElement job, XElement result)
@@ -294,7 +271,7 @@ namespace ReleaseBuilder.Cad2024
                         var sourceHashes=new XElement("SourceHashes");
                         var visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         sourceHashes.Add(new XElement("File",new XAttribute("path",sheetSet),new XAttribute("sha256",FileHash(sheetSet))));
-                        foreach(DsdEntry entry in entries) CollectPublishSources(entry.DwgName,sourceHashes,visited);
+                        foreach(DsdEntry entry in entries) CollectPublishSources(entry.DwgName,sourceHashes,visited,result);
                         result.Add(sourceHashes);
                         data.SetDsdEntryCollection(entries);
                     }
@@ -316,18 +293,6 @@ namespace ReleaseBuilder.Cad2024
             result.Add(new XElement("Pdf", new XAttribute("path", output)));
         }
 
-        private static void CollectPublishSources(string path,XElement hashes,HashSet<string> visited)
-        {
-            path=Path.GetFullPath(path);
-            if(!visited.Add(path)) return;
-            hashes.Add(new XElement("File",new XAttribute("path",path),new XAttribute("sha256",FileHash(path))));
-            foreach(var reference in ReadCopyReferences(path))
-            {
-                var target=Path.IsPathRooted(reference.Path)?reference.Path:Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path),reference.Path));
-                if(File.Exists(target)) CollectPublishSources(target,hashes,visited);
-                else if(reference.Count>0) throw new FileNotFoundException("Не найдена DWG-ссылка печатаемого чертежа",target);
-            }
-        }
 
         // AutoCAD 2024's sheet-set context-menu entry (void transmitSheetSet(IAcSmSheetSet*)).
         [DllImport("aceTransmitui.arx",EntryPoint="?transmitSheetSet@@YAXPEAUIAcSmSheetSet@@@Z",CallingConvention=CallingConvention.Cdecl)]
@@ -414,12 +379,21 @@ namespace ReleaseBuilder.Cad2024
         {
             var directory = (string)job.Attribute("output"); Directory.CreateDirectory(directory);
             var pdfs = new XElement("Pdfs");
+            var sourceHashes=new XElement("SourceHashes");result.Add(sourceHashes);
+            var visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var fileElement in job.Element("Inputs").Elements("File"))
             {
                 string file = fileElement.Value;
                 Document document = AcApp.DocumentManager.Open(file, true);
                 try
                 {
+                    sourceHashes.Add(new XElement("File",new XAttribute("path",file),new XAttribute("sha256",FileHash(file))));
+                    foreach(var reference in ReadCopyReferences(document.Database))
+                    {
+                        var target=ReferencePath(reference.Path,Path.GetDirectoryName(file));
+                        if(File.Exists(target)) CollectPublishSources(target,sourceHashes,visited,result);
+                        else MissingReference(result,target,file);
+                    }
                     AcApp.DocumentManager.MdiActiveDocument = document;
                     using (document.LockDocument())
                     {

@@ -31,7 +31,7 @@ public partial class MainWindow : Window
     {
         store = profileStore ?? new();
         InitializeComponent(); VersionDate.SelectedDate = DateTime.Today;
-        Title = "Выпуск документации — " + typeof(App).Assembly.GetName().Version!.ToString(2);
+        Title = "Выпуск документации — " + typeof(App).Assembly.GetName().Version!.ToString(3);
         if (loadProfiles)
         {
             try { profiles.AddRange(store.Load()); }
@@ -110,8 +110,8 @@ public partial class MainWindow : Window
                 releaseDate.Activate(PathInput.Text); RefreshVersionDate();
                 loadedProfileRoot = PathInput.Text; ClearResults();
             }
-            var path = PathInput.Text; var stage = ManualStage; var folders = options?.SourceFolders;
-            ApplyInspection(await Task.Run(() => WorkspaceInspector.Inspect(path, stage, folders)));
+            var path = PathInput.Text; var stage = ManualStage; var sourceOptions = options;
+            ApplyInspection(await Task.Run(() => PlanService.InspectSources(path, stage, sourceOptions)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         { inspection = null; SetMessage("Не удалось проверить комплект: " + ex.Message, true); }
@@ -127,7 +127,7 @@ public partial class MainWindow : Window
             if (resolvedProfile is not null)
             {
                 RestoreProfile(resolvedProfile);
-                result = WorkspaceInspector.Inspect(result.Root, resolvedProfile.ManualStage, options?.SourceFolders);
+                result = PlanService.InspectSources(result.Root, resolvedProfile.ManualStage, options);
             }
             else options = null;
             PathInput.Text = result.Root; loadedProfileRoot = result.Root;
@@ -145,6 +145,7 @@ public partial class MainWindow : Window
         SourceGrid.ItemsSource = rows;
         UpdatePlanText(); UpdateButtons();
         var messages = result.Errors.Concat(result.Warnings).ToList();
+        if (options?.PendingSourceChanges.Count > 0) messages.Add($"Обнаружены изменения исходников: {options.PendingSourceChanges.Count}. Перед сборкой появится окно сверки.");
         if (result.Errors.Count == 0) messages.Insert(0, result.CanPrepare ? "Проверьте состав, роли Excel и источник графики в настройках." : "Структура проверена. Выберите ПД или РД.");
         SetMessage(string.Join(Environment.NewLine, messages), result.Errors.Count > 0);
     }
@@ -240,12 +241,26 @@ public partial class MainWindow : Window
     {
         if (inspection is null || options is null) return;
         // Refresh immediately before validation: users may remove printed parts while the window is open.
-        try { ApplyInspection(WorkspaceInspector.Inspect(PathInput.Text, ManualStage, options.SourceFolders)); }
+        try { ApplyInspection(PlanService.InspectSources(PathInput.Text, ManualStage, options)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         { SetMessage("Не удалось проверить комплект: " + ex.Message, true); return; }
-        if (inspection is null || options is null || !SaveProfile()) return;
+        if (inspection is null || options is null) return;
+        while (options.PendingSourceChanges.Count > 0)
+        {
+            var review = new SourceReviewWindow(inspection, options, PlanService.Validate(inspection, options, AddVersion.IsChecked == true, VersionInput.Text)) { Owner = this };
+            if (review.ShowDialog() != true) { SaveProfile(); SetMessage("Сборка отменена. Изменения исходников сохранены для следующей сверки.", false); return; }
+            if (!review.ConfigureRequested) break;
+            var plan = new PlanWindow(inspection, options) { Owner = this };
+            if (plan.ShowDialog() != true) continue;
+            options = plan.Options;
+            try { ApplyInspection(PlanService.InspectSources(PathInput.Text, ManualStage, options)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { SetMessage("Не удалось проверить комплект: " + ex.Message, true); return; }
+        }
         var errors = PlanService.Validate(inspection, options, AddVersion.IsChecked == true, VersionInput.Text);
         if (errors.Count > 0) { SetMessage(string.Join(Environment.NewLine, errors) + Environment.NewLine + "Откройте «Настроить состав и печать».", true); return; }
+        options.PendingSourceChanges.Clear(); UpdatePlanText();
+        if (!SaveProfile()) return;
         busy = true; UpdateButtons(); ClearResults(); BuildLog.Clear(); BuildProgress.Value = 0;
         CancelButton.IsEnabled = ShowCadButton.IsEnabled = true;
         cancellation = new(); engine = new();
@@ -275,7 +290,8 @@ public partial class MainWindow : Window
                 $"Новая сборка готова: {prepared.PageCount} стр.\n\nВ папке уже есть выдача за эту дату:\n{prepared.TransferDirectory}\n\nЗаменить PDF и ZIP? Старые файлы будут перезаписаны без создания копий.",
                 "Обновить выдачу за сегодня?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             {
-                SetMessage("Замена отменена. Новые PDF и ZIP оставлены во временной папке; рабочая выдача сохранена. Кнопки результата открывают подготовленную сборку.", false); return;
+                SetMessage("Замена отменена. Новые PDF и ZIP оставлены во временной папке; рабочая выдача сохранена. Кнопки результата открывают подготовленную сборку."
+                    +(prepared.MissingFiles.Count>0?"\n\n"+prepared.WarningSummary:""), false); return;
             }
             CancelButton.IsEnabled = ShowCadButton.IsEnabled = false;
             SetMessage("Сохранение подготовленного выпуска…", false);
@@ -285,6 +301,10 @@ public partial class MainWindow : Window
             SaveProfile(); UpdatePlanText();
             BuildLog.AppendText(Environment.NewLine+"Журнал: "+committed.Log);
             SetMessage($"Выпуск сохранён: {prepared.PageCount} страниц.\n{prepared.TransferDirectory}\n{options.Code}.pdf\n{options.Code}.zip"+(committed.CleanupWarning is null?"\nВременные файлы сборки очищены.":"\n"+committed.CleanupWarning), false);
+            if(prepared.MissingFiles.Count>0)
+            {
+                StatusText.Text+="\n\n"+prepared.WarningSummary;
+            }
         }
         catch (OperationCanceledException) { SetMessage("Сборка отменена. Файлы выдачи не заменены.", false); }
         catch (Exception ex)
@@ -322,6 +342,6 @@ public partial class MainWindow : Window
     {
         ready = false; PathInput.Text = root;
         if (restoreProfile) RestoreProfile(profiles.FirstOrDefault(p => SamePath(p.Root, root)));
-        ApplyInspection(WorkspaceInspector.Inspect(root, ManualStage, options?.SourceFolders)); ready = true;
+        ApplyInspection(PlanService.InspectSources(root, ManualStage, options)); ready = true;
     }
 }

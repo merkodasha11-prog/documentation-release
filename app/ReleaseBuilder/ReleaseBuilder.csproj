@@ -7,11 +7,11 @@
     <Nullable>enable</Nullable>
     <AssemblyName>ReleaseBuilder</AssemblyName>
     <ApplicationIcon>Assets/release-builder.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>Выпуск документации</Product>
     <Title>Выпуск документации</Title>
     <AssemblyTitle>Выпуск документации</AssemblyTitle>
-    <InformationalVersion>1.0</InformationalVersion>
+    <InformationalVersion>1.0.1</InformationalVersion>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../ReleaseBuilder.Core/ReleaseBuilder.Core.csproj" /></ItemGroup>

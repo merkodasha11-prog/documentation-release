@@ -13,9 +13,11 @@ if(-not(Test-Path -LiteralPath $compiler -PathType Leaf)){
 $appDirectory=Join-Path $PSScriptRoot 'dist\Выпуск документации'
 $outputDirectory=Join-Path $PSScriptRoot 'output\installer'
 New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
-$installer=Join-Path $outputDirectory 'Выпуск документации 1.0 — установщик.exe'
+$projectVersion=([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'app\ReleaseBuilder\ReleaseBuilder.csproj') -Raw)).Project.PropertyGroup.InformationalVersion
+if($projectVersion -notmatch '^\d+\.\d+\.\d+$'){throw 'Версия установщика должна иметь вид 1.0.1.'}
+$installer=Join-Path $outputDirectory "Выпуск документации $projectVersion — установщик.exe"
 $script=Join-Path $PSScriptRoot 'installer\ReleaseBuilder.nsi'
 # Explicit Unicode source encoding; source files and product name contain Cyrillic.
-& $compiler /V3 /INPUTCHARSET UTF8 "/DAPP_DIR=$appDirectory" "/DOUT_FILE=$installer" $script
+& $compiler /V3 /INPUTCHARSET UTF8 "/DAPP_DIR=$appDirectory" "/DOUT_FILE=$installer" "/DAPP_VERSION=$projectVersion" $script
 if($LASTEXITCODE -ne 0){throw 'Не удалось собрать установщик.'}
 Get-Item -LiteralPath $installer | Select-Object FullName,Length

@@ -1,7 +1,10 @@
 param([string]$Installer)
 $ErrorActionPreference='Stop'
 $workspace=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-if(-not $Installer){$Installer=Join-Path $workspace 'output\installer\Выпуск документации 1.0 — установщик.exe'}
+if(-not $Installer){
+    $projectVersion=([xml](Get-Content -LiteralPath (Join-Path $workspace 'app\ReleaseBuilder\ReleaseBuilder.csproj') -Raw)).Project.PropertyGroup.InformationalVersion
+    $Installer=Join-Path $workspace "output\installer\Выпуск документации $projectVersion — установщик.exe"
+}
 $testRoot=Join-Path $workspace ('output\installer-smoke\'+[Guid]::NewGuid().ToString('N').Substring(0,8))
 $installRoot=Join-Path $testRoot 'Приложение для проверки'
 $fixture=Join-Path $testRoot 'Проект\02_РД\КЖ1'

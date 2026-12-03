@@ -3,11 +3,11 @@ using ReleaseBuilder.Core;
 
 namespace ReleaseBuilder.Engine;
 
-public static class PlanService
+public static partial class PlanService
 {
     public static ReleaseOptions Create(WorkspaceInspection inspection)
     {
-        var options = new ReleaseOptions { Code = inspection.Code ?? "", SourceFolders = inspection.FolderSelection ?? new() };
+        var options = new ReleaseOptions { Code = inspection.Code ?? "", LastDetectedCode = inspection.Code, ManualCode = false, SourceFolders = inspection.FolderSelection ?? new() };
         var all = inspection.Groups.SelectMany(g => g.Files).ToArray();
         string Unique(IEnumerable<string> files) { var items = files.ToArray(); return items.Length == 1 ? items[0] : ""; }
         var excel = inspection.Groups.Where(g => g.Title == "Ведомости Excel").SelectMany(g => g.Files)
@@ -27,6 +27,7 @@ public static class PlanService
             options.Blocks.Add(new ReleaseBlock { Kind = BlockKind.Graphics, Name = options.ReadyGraphicsPdf != "" ? Path.GetFileNameWithoutExtension(options.ReadyGraphicsPdf) : "Графическая часть" });
         options.Blocks.Add(new ReleaseBlock { Kind = BlockKind.Vr, Name = "Ведомость объёмов работ" });
         if (options.SummaryWorkbook != "") options.Blocks.Add(new ReleaseBlock { Kind = BlockKind.Svr, Name = "Сопоставительная ведомость" });
+        CaptureSources(inspection, options);
         return options;
     }
 
@@ -45,7 +46,8 @@ public static class PlanService
             options.Blocks.RemoveAll(b => b.Kind == BlockKind.Word && tracked.Contains(b.Source));
             if (insert < 0) insert = options.Blocks.FindIndex(b => b.Kind is BlockKind.Graphics or BlockKind.Vr or BlockKind.Svr);
             options.Blocks.InsertRange(insert < 0 ? options.Blocks.Count : Math.Min(insert, options.Blocks.Count), replacements);
-            if (string.IsNullOrWhiteSpace(options.Code) || string.Equals(options.Code, previous.Code, StringComparison.OrdinalIgnoreCase)) options.Code = detected.Code;
+            if (options.ManualCode != true && (string.IsNullOrWhiteSpace(options.Code) || string.Equals(options.Code, previous.Code, StringComparison.OrdinalIgnoreCase)))
+            { options.Code = detected.Code; options.LastDetectedCode = next.Code; options.ManualCode = false; }
         }
         if (Changed("Ведомости Excel"))
         {
@@ -64,6 +66,10 @@ public static class PlanService
             }
         }
         options.SourceFolders = next.FolderSelection ?? new();
+        // A deliberate folder replacement starts a new baseline for those groups.
+        options.SourceInventory.RemoveAll(s => Changed(s.Group));
+        foreach (var title in options.KnownSourceFolders.Keys.Where(Changed).ToArray()) options.KnownSourceFolders.Remove(title);
+        CaptureSources(next, options);
         ReconcileSources(next, options);
     }
 
@@ -72,23 +78,6 @@ public static class PlanService
         .Where(p => p.EndsWith("." + (options.SheetSet != "" ? "DWG" : options.PreferredCadFormat), StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(p => Regex.IsMatch(Path.GetFileName(p), @"^\d+"))
         .ThenBy(p => Path.GetFileName(p), NaturalNameComparer.Instance).ToArray();
-
-    // Saved choices describe sources; previously generated PDFs may be deleted between runs.
-    // Recover only unambiguous sources, leaving custom order and workbook roles intact.
-    public static void ReconcileSources(WorkspaceInspection inspection, ReleaseOptions options)
-    {
-        options.SheetSet = options.SheetSet.Trim();
-        var sets = inspection.Groups.SelectMany(g => g.Files)
-            .Where(p => p.EndsWith(".dst", StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (!File.Exists(options.SheetSet) && sets.Length == 1) options.SheetSet = sets[0];
-        if (!string.IsNullOrEmpty(options.ReadyGraphicsPdf) && !File.Exists(options.ReadyGraphicsPdf)
-            && (File.Exists(options.SheetSet) || CadFiles(inspection, options).Length > 0))
-        {
-            options.ReadyGraphicsPdf = "";
-            options.AcceptReadyGraphics = options.ReadyGraphicsAlreadyFormatted = false;
-        }
-    }
 
     public static IReadOnlyList<string> Validate(WorkspaceInspection inspection, ReleaseOptions options, bool addVersion, string version)
     {

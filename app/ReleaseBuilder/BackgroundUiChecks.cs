@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ReleaseBuilder.Core;
+using ReleaseBuilder.Engine;
 
 namespace ReleaseBuilder;
 
@@ -49,11 +50,27 @@ internal static class BackgroundUiChecks
                 Require(card.ActualWidth > 0 && card.ActualHeight > 0, "Parameters card was not laid out");
                 Render(card, Path.Combine(directory, $"parameters-{theme}-{width}.png"));
             }
+            var reviewOptions = new ReleaseOptions { Code = "ПРИМЕР-100-ПР-Р-КЖ1", PendingSourceChanges = [
+                new("rename", "Word: 01. Обложка.docx → 00. Обложка.docx"),
+                new("added", "Добавлен Word: 010. Приложение.docx"),
+                new("code", "Шифр из обложки: ПРИМЕР-100-ПР-Р-КЖ1 → ПРИМЕР-200-ПР-Р-КЖ2")],
+                Blocks = [new() { Kind = BlockKind.Word, Name = "00. Обложка", Source = "00. Обложка.docx" },
+                    new() { Kind = BlockKind.Word, Name = "010. Приложение", Source = "010. Приложение.docx" }] };
+            var reviewInspection = WorkspaceInspector.Inspect(root) with { Code = "ПРИМЕР-200-ПР-Р-КЖ2" };
+            var review = new SourceReviewWindow(reviewInspection, reviewOptions, []);
+            var reviewContent = (FrameworkElement)review.Content;
+            reviewContent.Measure(new Size(900, 660)); reviewContent.Arrange(new Rect(0, 0, 900, 660)); reviewContent.UpdateLayout();
+            Require(review.Changes.Items.Count == 3 && review.Documents.Items.Count == 2, "Source review lost changes/documents");
+            Render(reviewContent, Path.Combine(directory, $"source-review-{theme}.png"));
+            review.CoverCodeButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            reviewOptions.Blocks[1].Included = false; review.AcceptEdits();
+            Require(reviewOptions.Code == reviewInspection.Code && reviewOptions.ManualCode == false && !reviewOptions.Blocks[1].Included, "Review did not apply code choice/exclusion");
+            Require(reviewOptions.PendingSourceChanges.Count == 3, "Review discarded pending changes before validation");
         }
         File.WriteAllText(Path.Combine(directory, "verification.json"), JsonSerializer.Serialize(new {
             Today = DateTime.Today, ManualDate = chosenDate, SavedColorsVerified = true,
             TodayOnReopeningVerified = true, ManualDateOnRecheckVerified = true, UnrelatedProfilePreserved = true,
-            DetachedRendering = true, NativeWindowsShown = false
+            SourceReviewLayoutAndChoicesVerified = true, DetachedRendering = true, NativeWindowsShown = false
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
     private static void Render(FrameworkElement element, string output)

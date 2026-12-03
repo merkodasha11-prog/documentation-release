@@ -21,6 +21,7 @@
           <WrapPanel Grid.Row="2" Margin="0,12,0,0">
             <Button Content="↑ Выше" Click="Up_Click" Margin="0,0,8,8"/><Button Content="↓ Ниже" Click="Down_Click" Margin="0,0,8,8"/>
             <Button Content="Добавить Word / PDF…" Click="Add_Click" Margin="0,0,8,8"/><Button Content="Убрать строку" Click="Remove_Click" Margin="0,0,8,8"/>
+            <Button Content="Заменить исходник…" Click="Replace_Click" Margin="0,0,8,8"/>
             <Button Content="Обновить из папок" Click="Refresh_Click" Margin="0,0,8,8"/>
           </WrapPanel>
         </Grid>
@@ -60,9 +61,8 @@
           <TextBlock Text="PDF-плоттер (PC3)"/><TextBox Text="{Binding PdfDevice, UpdateSourceTrigger=PropertyChanged}"/>
           <TextBlock Text="Таблица стилей (CTB)"/><TextBox Text="{Binding PlotStyle, UpdateSourceTrigger=PropertyChanged}"/>
           <CheckBox Content="Если исходный CTB не найден — использовать выбранную таблицу стилей" IsChecked="{Binding FallbackMissingPlotStyles}"/>
-          <TextBlock Text="Изображения, отсутствие которых разрешено: имена файлов через ;"/>
-          <TextBox Text="{Binding OptionalMissingImages, UpdateSourceTrigger=PropertyChanged}" ToolTip="Например: Company_logo.png. Указанные отсутствующие изображения удаляются только из передаваемых копий DWG."/>
-          <TextBlock Text="PDF публикуется из исходной подшивки. Замена отсутствующих стилей и исключение разрешённых изображений выполняются при подготовке передаваемого комплекта." Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
+          <TextBlock Text="Отсутствующие файлы внешних ссылок пропускаются. Их имена будут показаны после сборки и сохранены в журнале." Foreground="{DynamicResource Muted}" Margin="0,8,0,8"/>
+          <TextBlock Text="PDF публикуется из исходной подшивки. Изменение ссылок выполняется только в передаваемых копиях; исходные чертежи сохраняются." Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
           <TextBlock Text="Точное системное имя формата бумаги — необязательно; пустое поле = подобрать по рамке"/><TextBox Text="{Binding MediaOverride, UpdateSourceTrigger=PropertyChanged}"/>
           <CheckBox Content="Нумеровать графику, ВР и СВР в правом верхнем углу общего PDF" IsChecked="{Binding NumberPages}"/>
           <TextBlock Text="Добавляется только цифра, без рамки. Готовая ячейка номера определяется автоматически. Если её нет, используются отступы ниже. На ВР и СВР сигнальный штамп не ставится." Foreground="{DynamicResource Muted}" Margin="0,6,0,12"/>

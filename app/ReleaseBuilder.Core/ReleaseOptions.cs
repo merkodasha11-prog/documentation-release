@@ -18,6 +18,12 @@ public sealed class ReleaseOptions
 {
     public SourceFolders SourceFolders { get; set; } = new();
     public string Code { get; set; } = "";
+    public string? LastDetectedCode { get; set; }
+    public bool? ManualCode { get; set; }
+    public bool SourceTrackingInitialized { get; set; }
+    public List<TrackedSource> SourceInventory { get; set; } = [];
+    public Dictionary<string, string[]> KnownSourceFolders { get; set; } = [];
+    public List<SourceChange> PendingSourceChanges { get; set; } = [];
     public string ExpertWorkbook { get; set; } = "";
     public string SummaryWorkbook { get; set; } = "";
     public string EstimatorWorkbook { get; set; } = "";

@@ -51,7 +51,7 @@ cd documentation-release
 ```
 
 Скрипт публикует переносимую сборку, при необходимости скачивает официальный
-NSIS 3.13 в `.tools`, затем создаёт `output/installer/Выпуск документации 1.0 — установщик.exe`.
+NSIS 3.13 в `.tools`, затем создаёт `output/installer/Выпуск документации 1.0.1 — установщик.exe`.
 Для уже собранного приложения: `.\build-installer.ps1 -SkipPublish`.
 Установщик работает для текущего пользователя, включает EXE, значок и лицензии.
 Word, Excel и AutoCAD устанавливаются отдельно.
@@ -85,6 +85,9 @@ dotnet run --project app/ReleaseBuilder.Checks -c Release
 
 ```powershell
 dotnet run --project app/ReleaseBuilder.Diagnostics -c Release -- --check-source-folders
+dotnet run --project app/ReleaseBuilder.Diagnostics -c Release -- --check-renamed-documents
+dotnet run --project app/ReleaseBuilder.Diagnostics -c Release -- --check-source-reconciliation
+dotnet run --project app/ReleaseBuilder.Diagnostics -c Release -- --check-missing-references
 dotnet run --project app/ReleaseBuilder.Diagnostics -c Release -- --check-stamp-text output/pdf/stamp-check
 & '.\dist\Выпуск документации\ReleaseBuilder.exe' --check-release-options output/ui-check
 .\tools\Check-Installer.ps1
