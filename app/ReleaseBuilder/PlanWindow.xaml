@@ -42,7 +42,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20">
           <TextBlock Text="Подшивка AutoCAD (.dst)" FontWeight="SemiBold"/>
           <DockPanel><Button DockPanel.Dock="Right" Content="Выбрать…" Tag="SheetSetPath" Click="Pick_Click" Margin="0,5,0,10"/><TextBox x:Name="SheetSetPath" Text="{Binding SheetSet, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
-          <TextBlock Text="Состав и порядок берутся из подшивки. Для архива запускается eTransmit с зависимостями и привязкой DWG-ссылок в передаваемых копиях." Foreground="{DynamicResource Muted}" Margin="0,0,0,14"/>
+          <TextBlock Text="Состав и порядок берутся из подшивки. Штатный ZIP eTransmit целиком переносится в папку редактируемой графики с сохранением структуры и содержимого файлов." Foreground="{DynamicResource Muted}" Margin="0,0,0,14"/>
           <TextBlock Text="Готовый PDF графики — при наличии" FontWeight="SemiBold"/>
           <DockPanel><Button DockPanel.Dock="Right" Content="Выбрать…" Tag="GraphicsPath" Click="Pick_Click" Margin="0,5,0,10"/><TextBox x:Name="GraphicsPath" Text="{Binding ReadyGraphicsPdf, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
           <CheckBox Content="Принять этот PDF как актуальный для текущих исходников — на этот запуск" IsChecked="{Binding AcceptReadyGraphics}"/>
@@ -62,7 +62,7 @@
           <TextBlock Text="Таблица стилей (CTB)"/><TextBox Text="{Binding PlotStyle, UpdateSourceTrigger=PropertyChanged}"/>
           <CheckBox Content="Если исходный CTB не найден — использовать выбранную таблицу стилей" IsChecked="{Binding FallbackMissingPlotStyles}"/>
           <TextBlock Text="Отсутствующие файлы внешних ссылок пропускаются. Их имена будут показаны после сборки и сохранены в журнале." Foreground="{DynamicResource Muted}" Margin="0,8,0,8"/>
-          <TextBlock Text="PDF публикуется из исходной подшивки. Изменение ссылок выполняется только в передаваемых копиях; исходные чертежи сохраняются." Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
+          <TextBlock Text="PDF публикуется из исходной подшивки. Содержимое штатного ZIP AutoCAD передаётся без последующего изменения DWG, ссылок и папок." Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
           <TextBlock Text="Точное системное имя формата бумаги — необязательно; пустое поле = подобрать по рамке"/><TextBox Text="{Binding MediaOverride, UpdateSourceTrigger=PropertyChanged}"/>
           <CheckBox Content="Нумеровать графику, ВР и СВР в правом верхнем углу общего PDF" IsChecked="{Binding NumberPages}"/>
           <TextBlock Text="Добавляется только цифра, без рамки. Готовая ячейка номера определяется автоматически. Если её нет, используются отступы ниже. На ВР и СВР сигнальный штамп не ставится." Foreground="{DynamicResource Muted}" Margin="0,6,0,12"/>

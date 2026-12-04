@@ -60,7 +60,7 @@
       <Button x:Name="RecheckButton" Content="Проверить папку" Click="Recheck_Click" HorizontalAlignment="Left"/>
       <Button x:Name="SaveButton" Grid.Column="1" Content="Сохранить настройки" Click="Save_Click" IsEnabled="False" Margin="12,0,0,0"/>
       <Button x:Name="PrepareButton" Grid.Column="2" Content="Собрать PDF и архив" Click="Prepare_Click" Style="{StaticResource PrimaryButton}" IsEnabled="False" Margin="12,0,0,0"/>
-      <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="Версия 1.0.1 • Word и Excel экспортируются через Microsoft Office. Для CAD нужен AutoCAD 2024. Повторная выдача за день заменяется после подтверждения." Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,12,0,0"/>
+      <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="Версия 1.0.2 • Word и Excel экспортируются через Microsoft Office. Для CAD нужен AutoCAD 2024. Повторная выдача за день заменяется после подтверждения." Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,12,0,0"/>
     </Grid>
   </Grid>
 </Window>

@@ -5,7 +5,7 @@
 Windows-приложение для печати строительной документации, сборки томов стадии П
 и комплектов стадии Р в PDF и подготовки редактируемых материалов для передачи.
 
-**[Скачать установщик 1.0.1](https://github.com/merkodasha11-prog/documentation-release/releases/download/v1.0.1/Documentation-Release-1.0.1-Setup.exe)**
+**[Скачать установщик 1.0.2](https://github.com/merkodasha11-prog/documentation-release/releases/download/v1.0.2/Documentation-Release-1.0.2-Setup.exe)**
 · [Все выпуски](https://github.com/merkodasha11-prog/documentation-release/releases)
 · [Инструкция](docs/user-guide.md)
 · [Как изменить программу](docs/development.md)
@@ -41,7 +41,7 @@ Windows-приложение для печати строительной док
 
 ## Быстрый старт
 
-1. Скачайте **Documentation-Release-1.0.1-Setup.exe** по ссылке выше и установите приложение.
+1. Скачайте **Documentation-Release-1.0.2-Setup.exe** по ссылке выше и установите приложение.
 2. Откройте ярлык **«Выпуск документации»** на рабочем столе.
 3. Выберите папку тома/комплекта, внутри которой расположены `PDF` и `РЕД`.
    Можно выбрать папку выше: по единственной ветке программа спустится сама.

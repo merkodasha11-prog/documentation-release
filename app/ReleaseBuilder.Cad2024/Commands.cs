@@ -195,7 +195,7 @@ namespace ReleaseBuilder.Cad2024
                     NormalizePackagedSheetSet(packagedSets[0], output);
                     result.Add(new XElement("SheetSet", packagedSets[0]));
                 }
-                if (policy.Notes.Length>0) File.WriteAllLines(Path.Combine(output,"Readme_подготовка.txt"),policy.Notes,Encoding.UTF8);
+                foreach(var note in policy.Notes) Trace(note);
                 result.Add(dependencies);
                 result.Add(new XElement("Report", Convert.ToString(operation.getTransmittalReport(), CultureInfo.InvariantCulture)));
             }
@@ -302,51 +302,26 @@ namespace ReleaseBuilder.Cad2024
             SystemObjects.DynamicLinker.LoadModule("aceTransmitui.arx",false,false);
             var manager=Create<Sm.IAcSmSheetSetMgr>("AcSmComponents.AcSmSheetSetMgr.24");
             var original=(string)job.Attribute("sheetSet");
-            var copyFolder=Path.Combine(Path.GetDirectoryName((string)job.Attribute("output")),"transmittal-sheetset");
-            Directory.CreateDirectory(copyFolder);
-            var copy=Path.Combine(copyFolder,Path.GetFileName(original));
             var sourceHash=FileHash(original);
-            File.Copy(original,copy,false);
-            var opened=manager.FindOpenDatabase(original);
-            if(opened!=null) {manager.Close(opened);Release(opened);}
-            var db=manager.OpenDatabase(copy,false);
-            if(!string.Equals(Path.GetFullPath(db.GetFileName()),Path.GetFullPath(copy),StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Не удалось отделить временную подшивку для формирования архива.");
-            db.LockDb(db);
-            try
-            {
-                MakeArchiveReferencesAbsolute(db.GetSheetSet().GetSheetEnumerator(),Path.GetDirectoryName(original));
-                var alternate=db.GetSheetSet().GetAltPageSetups();
-                if(alternate!=null) {MakeArchiveReferenceAbsolute(alternate,Path.GetDirectoryName(original));Release(alternate);}
-                db.UnlockDb(db,true);
-            }
-            catch {db.UnlockDb(db,false);throw;}
+            // Native eTransmit derives its organized paths from the original DST
+            // location and saved references. Moving/rewriting the DST changes the
+            // archive layout. Read the original database without locking or saving it.
+            var db=manager.FindOpenDatabase(original);
+            var openedHere=db==null;
+            if(openedHere) db=manager.OpenDatabase(original,false);
+            if(!string.Equals(Path.GetFullPath(db.GetFileName()),Path.GetFullPath(original),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Для формирования комплекта должна быть открыта исходная подшивка.");
             var sheets=db.GetSheetSet();
             var pointer=Marshal.GetComInterfaceForObject(sheets,typeof(Sm.IAcSmSheetSet));
             try
             {
-                Trace("Открытие штатного диалога формирования всей подшивки");
+                Trace("Открытие штатного диалога исходной подшивки без изменения ссылок");
                 TransmitSheetSet(pointer);
                 if(FileHash(original)!=sourceHash) throw new InvalidOperationException("Исходная подшивка изменилась при формировании архива.");
                 var output=(string)job.Attribute("output");
                 result.Add(new XElement("Archive",new XAttribute("path",output)));
             }
-            finally {Marshal.Release(pointer);Release(sheets);try{manager.Close(db);}catch{} Release(db);Release(manager);}
-        }
-
-        private static void MakeArchiveReferenceAbsolute(Sm.IAcSmFileReference reference,string originalFolder)
-        {
-            var path=reference.GetFileName();
-            if(!string.IsNullOrWhiteSpace(path) && !Path.IsPathRooted(path)) reference.SetFileName(Path.GetFullPath(Path.Combine(originalFolder,path)));
-        }
-        private static void MakeArchiveReferencesAbsolute(Sm.IAcSmEnumComponent iterator,string originalFolder)
-        {
-            Sm.IAcSmComponent item;
-            while((item=iterator.Next())!=null)
-            {
-                if(item.GetTypeName()=="AcSmSubset") MakeArchiveReferencesAbsolute(((Sm.IAcSmSubset)item).GetSheetEnumerator(),originalFolder);
-                else if(item.GetTypeName()=="AcSmSheet") MakeArchiveReferenceAbsolute(((Sm.IAcSmSheet)item).GetLayout(),originalFolder);
-            }
+            finally {Marshal.Release(pointer);Release(sheets);if(openedHere)try{manager.Close(db);}catch{} Release(db);Release(manager);}
         }
 
         private static void ReadSheets(Sm.IAcSmEnumComponent iterator, DsdEntryCollection entries, string basePath, string packageRoot = null)

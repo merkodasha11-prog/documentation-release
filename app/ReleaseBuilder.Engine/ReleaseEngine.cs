@@ -88,6 +88,7 @@ public sealed class ReleaseEngine
             var separateGraphics = new List<string>();
             string? graphicsPdf = null;
             string[] dependencies = [];
+            NativeGraphicsPackage? nativeGraphics = null;
             string? graphicsSignature = null;
             var rawFormatted = false;
             var hasGraphics = included.Any(b => b.Kind == BlockKind.Graphics);
@@ -197,10 +198,9 @@ public sealed class ReleaseEngine
                     var graphicArchive=Path.Combine(job,"graphics-transmittal.zip");
                     var packaged=cad.Execute("PackageStandard",graphicArchive,options.SheetSet,sources,options.PdfDevice,options.PlotStyle,options.MediaOverride,job,cancellation,options);
                     foreach(var file in packaged.Element("SourceHashes")?.Elements("File") ?? []) baseline.TryAdd((string)file.Attribute("path")!,((string)file.Attribute("sha256")!).Replace("-",""));
-                    ExtractGraphicsPackage(graphicArchive,graphPackage);
-                    RestoreMissingPlotStyles(graphPackage,options,Log);
-                    foreach(var missing in ValidateTransmittalAssets(graphPackage,options)) cad.Warnings.Add(missing,Path.Combine(graphPackage,"Отчёт eTransmit"));
-                    cad.Execute("VerifyPackage",graphPackage,options.SheetSet,sources,options.PdfDevice,options.PlotStyle,options.MediaOverride,job,cancellation,options);
+                    nativeGraphics=NativeGraphicsPackage.Open(graphicArchive,graphFolderName,cancellation);
+                    foreach(var missing in nativeGraphics.MissingFiles) cad.Warnings.Add(missing,"Отчёт штатного eTransmit");
+                    Log($"Штатный ZIP графики: {nativeGraphics.FileCount} файлов. Структура и содержимое будут перенесены без изменений.");
                     dependencies=dependencies.Concat(baseline.Keys.Where(p=>!inputPaths.Contains(p,StringComparer.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                     graphicsSignature=Signature(dependencies,options);
                 }
@@ -209,7 +209,6 @@ public sealed class ReleaseEngine
                 graphicsSignature=Signature(dependencies,options);
                 if(cad.Warnings.Files.Count>0)
                 {
-                    File.WriteAllText(Path.Combine(graphPackage,"Readme_отсутствующие_ссылки.txt"),cad.Warnings.Details(),Encoding.UTF8);
                     Log(cad.Warnings.Details());
                 }
                 options.ReadyGraphicsAlreadyFormatted = rawFormatted;
@@ -249,7 +248,7 @@ public sealed class ReleaseEngine
             var pages = PdfService.Assemble(orderedParts, finalPdf, options, request.SignalStamp, request.AddVersion, request.Version, request.VersionDate, Log, cancellation);
             Phase("Создание архива передачи", 88);
             var zip = Path.Combine(job, options.Code + ".zip");
-            CreateEditableArchive(redPackage, zip, cancellation);
+            CreateEditableArchive(redPackage, zip, cancellation,nativeGraphics);
             Phase("Проверка исходников перед выдачей", 96);
             foreach (var input in baseline)
                 if (!File.Exists(input.Key) || HashFile(input.Key) != input.Value) throw new InvalidOperationException("Исходник изменился во время сборки: " + input.Key + ". Сохраните изменения и повторите выпуск.");
@@ -289,20 +288,26 @@ public sealed class ReleaseEngine
         }
     }
 
-    internal static void CreateEditableArchive(string editableRoot, string output, CancellationToken cancellation)
+    internal static void CreateEditableArchive(string editableRoot, string output, CancellationToken cancellation,NativeGraphicsPackage? nativeGraphics=null)
     {
         using (var archive = ZipFile.Open(output, ZipArchiveMode.Create, Encoding.UTF8))
         {
+            var occupied=new List<string>();
             foreach (var file in Directory.EnumerateFiles(editableRoot, "*", SearchOption.AllDirectories))
             {
                 cancellation.ThrowIfCancellationRequested();
+                if(nativeGraphics is not null && IsInside(file,Path.Combine(editableRoot,nativeGraphics.Folder)))
+                    throw new InvalidOperationException("В папке штатного архива появились посторонние файлы. Комплект AutoCAD должен передаваться без доработки.");
                 if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException("В пакет попала файловая ссылка вместо обычного файла: " + file);
-                archive.CreateEntryFromFile(file, "РЕД/" + Path.GetRelativePath(editableRoot, file).Replace('\\', '/'), CompressionLevel.Optimal);
+                var name="РЕД/" + Path.GetRelativePath(editableRoot, file).Replace('\\', '/');
+                archive.CreateEntryFromFile(file,name,CompressionLevel.Optimal);occupied.Add(name);
             }
+            nativeGraphics?.CopyTo(archive,cancellation,occupied);
         }
         using var check = ZipFile.OpenRead(output);
         if (check.Entries.Count == 0 || check.Entries.Any(e => !e.FullName.StartsWith("РЕД/", StringComparison.Ordinal)))
             throw new InvalidOperationException("В архиве должны быть только редактируемые материалы.");
+        nativeGraphics?.Verify(check,cancellation);
     }
 
     public Task<CommitResult> CommitAsync(PreparedRelease release,bool keepJobForDiagnostics=false) => Task.Run(() =>
@@ -355,55 +360,14 @@ public sealed class ReleaseEngine
 
     private static string ExistingPartsName(string pdf) => Directory.EnumerateDirectories(pdf)
         .Select(Path.GetFileName).FirstOrDefault(n => n is not null && Regex.IsMatch(n, "отдельные листы|листы по отдельности", RegexOptions.IgnoreCase)) ?? "Отдельные листы";
-    private static void ExtractGraphicsPackage(string archive,string directory)
-    {
-        using var zip=ZipFile.OpenRead(archive);
-        foreach(var entry in zip.Entries)
-        {
-            if(entry.Name=="") continue;
-            var target=Path.GetFullPath(Path.Combine(directory,entry.FullName.Replace('\\','/')));
-            if(!IsInside(target,directory)) throw new InvalidOperationException("Некорректный путь в архиве графики: "+entry.FullName);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target,false);
-        }
-        if(!Directory.EnumerateFiles(directory,"*.dst",SearchOption.AllDirectories).Any() || !Directory.EnumerateFiles(directory,"*.dwg",SearchOption.AllDirectories).Any())
-            throw new InvalidOperationException("Штатный архив графики не содержит подшивку и её DWG.");
-    }
-    private static void RestoreMissingPlotStyles(string directory,ReleaseOptions options,Action<string> log)
-    {
-        if(!options.FallbackMissingPlotStyles) return;
-        var selected=Directory.EnumerateFiles(directory,"*.ctb",SearchOption.AllDirectories)
-            .FirstOrDefault(p=>string.Equals(Path.GetFileName(p),Path.GetFileName(options.PlotStyle),StringComparison.OrdinalIgnoreCase));
-        foreach(var report in Directory.EnumerateFiles(directory,"*.txt",SearchOption.AllDirectories).ToArray())
-        foreach(Match match in Regex.Matches(File.ReadAllText(report),@"(?im)^[\t ]*(PlotCfgs[\\/][^\r\n]+\.ctb)[\t \r]*$"))
-        {
-            var relative=match.Groups[1].Value;
-            var target=Path.GetFullPath(Path.Combine(directory,relative.Replace('\\','/')));
-            if(!IsInside(target,directory)) throw new InvalidOperationException("Некорректный путь стиля печати в отчёте eTransmit.");
-            if(File.Exists(target)) continue;
-            if(selected is null) throw new InvalidOperationException("Не найден выбранный стиль для согласованной замены: "+options.PlotStyle);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(selected,target);
-            var note="Вместо отсутствующего «"+Path.GetFileName(target)+"» включена таблица «"+Path.GetFileName(selected)+"» под именем, указанным в DWG. Исходники не изменялись.";
-            File.AppendAllText(Path.Combine(directory,"Readme_подготовка.txt"),note+Environment.NewLine,Encoding.UTF8);
-            log(note);
-        }
-    }
     internal static string[] ValidateTransmittalAssets(string directory,ReleaseOptions options)
     {
-        var present=Directory.EnumerateFiles(directory,"*",SearchOption.AllDirectories).Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var present=Directory.EnumerateFiles(directory,"*",SearchOption.AllDirectories).Select(p=>Path.GetFileName(p)!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var missing=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var report in Directory.EnumerateFiles(directory,"*.txt",SearchOption.AllDirectories))
         {
             var text=File.ReadAllText(report).Replace("\r", "");
-            var section=Regex.Match(text,@"(?ims)^(?:Не обнаружены следующие файлы:|Не найдены следующие файлы:|Missing files:|The following files could not be found:)\s*(.*?)(?=^(?:Примечания для пользователей:|Notes for users:)|\z)");
-            if(!section.Success) continue;
-            foreach(var line in section.Groups[1].Value.Split('\n',StringSplitOptions.RemoveEmptyEntries).Select(p=>p.Trim()).Where(p=>p!=""))
-            {
-                var name=Path.GetFileName(line.Replace('/', '\\'));
-                if(present.Contains(name)) continue;
-                missing.Add(line);
-            }
+            foreach(var line in TransmittalReport.MissingFiles(text,present)) missing.Add(line);
         }
         return missing.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
     }

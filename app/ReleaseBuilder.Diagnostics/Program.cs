@@ -15,6 +15,10 @@ internal static class Program
             if(args is ["--check-missing-references"]) { MissingReferenceChecks.Run(); return 0; }
             if(args is ["--check-renamed-documents"]) { RenamedDocumentChecks.Run(); return 0; }
             if(args is ["--check-source-reconciliation"]) { SourceReconciliationChecks.Run(); return 0; }
+            if(args is ["--check-native-archive"]) { NativeArchiveChecks.Run(); return 0; }
+            if(args is ["--check-native-archive",var nativeZip,var nativeOutput]) {NativeArchiveChecks.Run(nativeZip,nativeOutput);return 0;}
+            if(args is ["--repair-native-archive",var nativeSource,var oldDelivery,var graphFolder,var repairedOutput])
+            {NativeArchiveChecks.Repair(nativeSource,oldDelivery,graphFolder,repairedOutput);return 0;}
             if(args is ["--inspect-renamed-project",var renamedRoot,var renamedProfiles]) {RenamedDocumentChecks.InspectSavedProject(renamedRoot,renamedProfiles);return 0;}
             if(args is ["--check-stamp-text", var stampDirectory]) { StampTextChecks.Run(Path.GetFullPath(stampDirectory)); return 0; }
             if(args.Length==3&&args[0]=="--commit-prepared")
