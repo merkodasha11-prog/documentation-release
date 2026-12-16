@@ -9,7 +9,7 @@ using ReleaseBuilder.Core;
 namespace ReleaseBuilder.Engine;
 
 public sealed record ReleaseRequest(WorkspaceInspection Workspace, ReleaseOptions Options, bool SignalStamp, bool AddVersion, string Version, DateTime VersionDate);
-public sealed record ReleaseProgress(string Message, int Percent);
+public sealed record ReleaseProgress(string Message, int Percent, bool TechnicalOnly = false);
 public sealed record FileUpdate(string Source, string Target, string? PreviousHash, bool Transfer);
 public sealed record PreparedRelease(string Pdf, string Zip, string TransferDirectory, string Log, int PageCount, IReadOnlyList<FileUpdate> Updates)
 {
@@ -57,7 +57,7 @@ public sealed class ReleaseEngine
         void Log(string message)
         {
             File.AppendAllText(logPath, $"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}", Encoding.UTF8);
-            progress.Report(new(message, -1));
+            progress.Report(new(message, -1, MissingReferenceWarnings.IsDiagnosticMessage(message)));
         }
         void Phase(string message, int percent) { Log(message); progress.Report(new(message, percent)); cancellation.ThrowIfCancellationRequested(); }
         try

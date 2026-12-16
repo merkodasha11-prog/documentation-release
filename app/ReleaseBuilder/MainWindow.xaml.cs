@@ -267,6 +267,7 @@ public partial class MainWindow : Window
         var runOptions = Clone(options);
         var progress = new Progress<ReleaseProgress>(p =>
         {
+            if (p.TechnicalOnly) return; // Details remain in release.log.
             if (p.Percent >= 0) BuildProgress.Value = p.Percent;
             else { BuildLog.AppendText($"{DateTime.Now:HH:mm:ss} {p.Message}{Environment.NewLine}"); BuildLog.ScrollToEnd(); }
             SetMessage(p.Message, false);
@@ -290,8 +291,7 @@ public partial class MainWindow : Window
                 $"Новая сборка готова: {prepared.PageCount} стр.\n\nВ папке уже есть выдача за эту дату:\n{prepared.TransferDirectory}\n\nЗаменить PDF и ZIP? Старые файлы будут перезаписаны без создания копий.",
                 "Обновить выдачу за сегодня?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             {
-                SetMessage("Замена отменена. Новые PDF и ZIP оставлены во временной папке; рабочая выдача сохранена. Кнопки результата открывают подготовленную сборку."
-                    +(prepared.MissingFiles.Count>0?"\n\n"+prepared.WarningSummary:""), false); return;
+                SetMessage("Замена отменена. Новые PDF и ZIP оставлены во временной папке; рабочая выдача сохранена. Кнопки результата открывают подготовленную сборку.", false); return;
             }
             CancelButton.IsEnabled = ShowCadButton.IsEnabled = false;
             SetMessage("Сохранение подготовленного выпуска…", false);
@@ -301,10 +301,6 @@ public partial class MainWindow : Window
             SaveProfile(); UpdatePlanText();
             BuildLog.AppendText(Environment.NewLine+"Журнал: "+committed.Log);
             SetMessage($"Выпуск сохранён: {prepared.PageCount} страниц.\n{prepared.TransferDirectory}\n{options.Code}.pdf\n{options.Code}.zip"+(committed.CleanupWarning is null?"\nВременные файлы сборки очищены.":"\n"+committed.CleanupWarning), false);
-            if(prepared.MissingFiles.Count>0)
-            {
-                StatusText.Text+="\n\n"+prepared.WarningSummary;
-            }
         }
         catch (OperationCanceledException) { SetMessage("Сборка отменена. Файлы выдачи не заменены.", false); }
         catch (Exception ex)

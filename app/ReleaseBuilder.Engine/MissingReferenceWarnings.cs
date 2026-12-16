@@ -6,6 +6,12 @@ namespace ReleaseBuilder.Engine;
 
 internal sealed class MissingReferenceWarnings
 {
+    internal static bool IsDiagnosticMessage(string message) =>
+        message.StartsWith("Пропущены отсутствующие файлы (", StringComparison.Ordinal)
+        || message.StartsWith("Отсутствующая зависимость пропущена:", StringComparison.Ordinal)
+        || (message.StartsWith("AutoCAD: ", StringComparison.Ordinal)
+            && message.Contains("Пропущена отсутствующая ссылка:", StringComparison.Ordinal));
+
     private readonly Dictionary<string, MissingReference> files = new(StringComparer.OrdinalIgnoreCase);
     internal IReadOnlyList<MissingReference> Files => files.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     internal void Add(string path, string source = "")
