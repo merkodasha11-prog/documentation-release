@@ -15,6 +15,7 @@ internal static class Program
             if(args is ["--check-missing-references"]) { MissingReferenceChecks.Run(); return 0; }
             if(args is ["--check-renamed-documents"]) { RenamedDocumentChecks.Run(); return 0; }
             if(args is ["--check-source-reconciliation"]) { SourceReconciliationChecks.Run(); return 0; }
+            if(args is ["--check-dst-content",var dstJob,var dstReport]) {SheetSetContentChecks.Run(dstJob,dstReport);return 0;}
             if(args is ["--check-native-archive"]) { NativeArchiveChecks.Run(); return 0; }
             if(args is ["--check-native-archive",var nativeZip,var nativeOutput]) {NativeArchiveChecks.Run(nativeZip,nativeOutput);return 0;}
             if(args is ["--repair-native-archive",var nativeSource,var oldDelivery,var graphFolder,var repairedOutput])

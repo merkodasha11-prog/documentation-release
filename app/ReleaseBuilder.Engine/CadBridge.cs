@@ -171,6 +171,7 @@ internal sealed class CadBridge : IDisposable
         if (!bool.TryParse((string?)result.Attribute("success"), out var success) || !success)
         {
             var step = (string?)result.Attribute("step");
+            log("Ошибка операции AutoCAD «"+action+"»: "+(string?)result.Element("Error"));
             throw new InvalidOperationException("AutoCAD" + (step is null ? "" : " — " + step) + ": " + (string?)result.Element("Error"),
                 new InvalidOperationException((string?)result.Element("Details") ?? (string?)result.Element("Error")));
         }
@@ -222,6 +223,7 @@ internal sealed class CadBridge : IDisposable
             if (failed) { if(ownedProcess?.HasExited==false) ownedProcess.Kill(); }
             else if(ownedProcess is not null && !ownedProcess.HasExited)
             {
+                log("Завершение отдельного сеанса AutoCAD…");
                 var app=(Acad.IAcadApplication)application;
                 var idleDeadline=DateTime.UtcNow.AddSeconds(6);
                 while(DateTime.UtcNow<idleDeadline)

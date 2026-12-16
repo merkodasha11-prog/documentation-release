@@ -135,6 +135,7 @@ public sealed class ReleaseEngine
                     }
                 }
                 var localInputs = GraphicInputs(inspection, options);
+                var sheetSetContent=options.SheetSet=="" ? "" : SheetSetContent.Fingerprint(options.SheetSet);
                 cad.Warnings.DropPackageAliases(job);
                 dependencies = localInputs.Concat(dependencies).Concat(cad.Warnings.Files.Select(f=>f.Path).Where(p=>Path.IsPathRooted(p)&&!IsInside(p,job))).Concat(previous?.Dependencies ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 foreach(var source in dependencies.Where(File.Exists)) baseline.TryAdd(source,HashFile(source));
@@ -197,6 +198,7 @@ public sealed class ReleaseEngine
                     Phase("Формирование комплекта исходной подшивки", 60);
                     var graphicArchive=Path.Combine(job,"graphics-transmittal.zip");
                     var packaged=cad.Execute("PackageStandard",graphicArchive,options.SheetSet,sources,options.PdfDevice,options.PlotStyle,options.MediaOverride,job,cancellation,options);
+                    SheetSetState.Accept(options.SheetSet,sheetSetContent,baseline,packaged);
                     foreach(var file in packaged.Element("SourceHashes")?.Elements("File") ?? []) baseline.TryAdd((string)file.Attribute("path")!,((string)file.Attribute("sha256")!).Replace("-",""));
                     nativeGraphics=NativeGraphicsPackage.Open(graphicArchive,graphFolderName,cancellation);
                     foreach(var missing in nativeGraphics.MissingFiles) cad.Warnings.Add(missing,"Отчёт штатного eTransmit");

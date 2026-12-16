@@ -302,7 +302,11 @@ namespace ReleaseBuilder.Cad2024
             SystemObjects.DynamicLinker.LoadModule("aceTransmitui.arx",false,false);
             var manager=Create<Sm.IAcSmSheetSetMgr>("AcSmComponents.AcSmSheetSetMgr.24");
             var original=(string)job.Attribute("sheetSet");
-            var sourceHash=FileHash(original);
+            var snapshot=Path.Combine(Path.GetDirectoryName((string)job.Attribute("output")),"sheetset-before-etransmit.dst");
+            File.Copy(original,snapshot,false);
+            var sourceHash=FileHash(snapshot);
+            var contentBefore=ReleaseBuilder.Core.SheetSetContent.Fingerprint(snapshot);
+            if(FileHash(original)!=sourceHash) throw new InvalidOperationException("Подшивка изменилась перед формированием архива.");
             // Native eTransmit derives its organized paths from the original DST
             // location and saved references. Moving/rewriting the DST changes the
             // archive layout. Read the original database without locking or saving it.
@@ -317,7 +321,13 @@ namespace ReleaseBuilder.Cad2024
             {
                 Trace("Открытие штатного диалога исходной подшивки без изменения ссылок");
                 TransmitSheetSet(pointer);
-                if(FileHash(original)!=sourceHash) throw new InvalidOperationException("Исходная подшивка изменилась при формировании архива.");
+                var currentHash=FileHash(original);
+                var contentAfter=ReleaseBuilder.Core.SheetSetContent.Fingerprint(original);
+                if(contentAfter!=contentBefore) throw new InvalidOperationException("Состав или свойства исходной подшивки изменились при формировании архива. Повторите выпуск.");
+                result.Add(new XElement("SheetSetState",new XAttribute("path",original),
+                    new XAttribute("beforeSha256",sourceHash.Replace("-","")),new XAttribute("afterSha256",currentHash.Replace("-","")),
+                    new XAttribute("beforeContent",contentBefore),new XAttribute("afterContent",contentAfter)));
+                if(currentHash!=sourceHash) Trace("eTransmit обновил служебную ревизию DST; состав, ссылки и свойства подшивки не изменились.");
                 var output=(string)job.Attribute("output");
                 result.Add(new XElement("Archive",new XAttribute("path",output)));
             }
