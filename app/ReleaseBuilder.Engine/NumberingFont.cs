@@ -6,8 +6,9 @@ namespace ReleaseBuilder.Engine;
 
 internal static class NumberingFont
 {
-    private static readonly Lazy<(string Family, bool NoSubsetting)> Selected = new(Find);
-    private static (string Family, bool NoSubsetting) Find()
+    internal const double DigitHeightMm = 3.5;
+    private static readonly Lazy<(string Family, bool NoSubsetting, double DigitHeightEm)> Selected = new(Find);
+    private static (string Family, bool NoSubsetting, double DigitHeightEm) Find()
     {
         // Use installed drawing fonts; do not redistribute third-party font files.
         var names = new[] { "GOST type A Standard", "GOST 2.304 type A", "GOST type AU", "GOST type A", "ESKD", "ЕСКД", "GOST type A Tekla", "GOST type B Standard", "GOST type B Tekla" };
@@ -20,14 +21,18 @@ internal static class NumberingFont
             if (!face.TryGetGlyphTypeface(out var glyph) || "0123456789".Any(c => !glyph.CharacterToGlyphMap.ContainsKey(c))) continue;
             var rights = (int)glyph.EmbeddingRights;
             if ((rights & (2 | 512)) != 0) continue; // Restricted or bitmap-only embedding.
-            return (family.Source, (rights & 256) != 0);
+            var digitHeight = "0123456789".Max(c => glyph.GetGlyphOutline(glyph.CharacterToGlyphMap[c], 1000, 0).Bounds.Height) / 1000;
+            if (!double.IsFinite(digitHeight) || digitHeight <= 0) continue;
+            return (family.Source, (rights & 256) != 0, digitHeight);
         }
         throw new InvalidOperationException("Для нумерации установите чертёжный TTF-шрифт ЕСКД: GOST type A Standard, GOST type AU или ESKD с разрешённым встраиванием в PDF.");
     }
     internal static XFont Create()
     {
         var selected = Selected.Value;
-        return new XFont(selected.Family, 8, XFontStyleEx.Regular,
+        // Calibrate the visible glyph height, not the em square/font line height.
+        var size = DigitHeightMm * 72 / 25.4 / selected.DigitHeightEm;
+        return new XFont(selected.Family, size, XFontStyleEx.Regular,
             new XPdfFontOptions(PdfFontEncoding.Unicode, selected.NoSubsetting ? PdfFontEmbedding.EmbedCompleteFontFile : PdfFontEmbedding.TryComputeSubset));
     }
 }

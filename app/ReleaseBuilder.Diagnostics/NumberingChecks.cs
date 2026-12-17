@@ -50,6 +50,7 @@ internal static class NumberingChecks
             var letters = text.GetPages().SelectMany(p => p.Letters).ToArray();
             for (var i = 0; i < expected.Length; i++) Require(text.GetPage(i + 1).Text.Trim() == expected[i], name + ": unexpected number on page " + (i + 1));
             Require(letters.All(l => l.FontName?.Contains("GOST", StringComparison.OrdinalIgnoreCase) == true || l.FontName?.Contains("ESKD", StringComparison.OrdinalIgnoreCase) == true), name + ": non-ESKD font");
+            Require(letters.All(l => Math.Abs(l.GlyphRectangle.Height * 25.4 / 72 - 3.5) < 0.02), name + ": visible digits must be 3.5 mm high");
             using var pdf = PdfReader.Open(output, PdfDocumentOpenMode.Modify);
             if (letters.Length > 0) Require(pdf.Internals.GetAllObjects().OfType<PdfDictionary>().Any(d => d.Elements.ContainsKey("/FontFile2") || d.Elements.ContainsKey("/FontFile3")), name + ": font is not embedded");
             using var source = PigDocument.Open(parts[2].Path);
@@ -65,7 +66,7 @@ internal static class NumberingChecks
         using (var sample = new PdfDocument()) { var page = sample.AddPage(); page.Width = XUnit.FromMillimeter(60); page.Height = XUnit.FromMillimeter(30); sample.Save(sampleSource); }
         PdfService.Assemble([new(new() { Kind = BlockKind.Graphics, Name = "Number font" }, sampleSource)], Path.Combine(directory, "font-sample.pdf"),
             new() { FirstGraphicsNumber = 128 }, false, false, "", DateTime.Today, _ => { }, CancellationToken.None, Stage.Rd);
-        File.WriteAllText(Path.Combine(directory, "verification.json"), JsonSerializer.Serialize(new { Checks = checks, PdDefaultsOff = true, RdDefaultsOn = true, ExplicitChoicesPersisted = true, FontEmbedded = true, ContinuousPageCount = true, ExtraFrameAdded = false }, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(Path.Combine(directory, "verification.json"), JsonSerializer.Serialize(new { Checks = checks, DigitHeightMm = 3.5, FontSizePoints = NumberingFont.Create().Size, PdDefaultsOff = true, RdDefaultsOn = true, ExplicitChoicesPersisted = true, FontEmbedded = true, ContinuousPageCount = true, ExtraFrameAdded = false }, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"PASS {checks} numbering checks: stage defaults, stored overrides, independent VR/SVR, page sequence, rotation, ESKD font embedding and no extra frame.");
     }
 }
