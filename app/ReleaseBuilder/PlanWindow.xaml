@@ -61,11 +61,16 @@
           <TextBlock Text="PDF-плоттер (PC3)"/><TextBox Text="{Binding PdfDevice, UpdateSourceTrigger=PropertyChanged}"/>
           <TextBlock Text="Таблица стилей (CTB)"/><TextBox Text="{Binding PlotStyle, UpdateSourceTrigger=PropertyChanged}"/>
           <CheckBox Content="Если исходный CTB не найден — использовать выбранную таблицу стилей" IsChecked="{Binding FallbackMissingPlotStyles}"/>
-          <TextBlock Text="Отсутствующие файлы внешних ссылок пропускаются. Их имена будут показаны после сборки и сохранены в журнале." Foreground="{DynamicResource Muted}" Margin="0,8,0,8"/>
+          <TextBlock Text="Сведения об отсутствующих вспомогательных файлах сохраняются в техническом журнале." Foreground="{DynamicResource Muted}" Margin="0,8,0,8"/>
           <TextBlock Text="PDF публикуется из исходной подшивки. Содержимое штатного ZIP AutoCAD передаётся без последующего изменения DWG, ссылок и папок." Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
           <TextBlock Text="Точное системное имя формата бумаги — необязательно; пустое поле = подобрать по рамке"/><TextBox Text="{Binding MediaOverride, UpdateSourceTrigger=PropertyChanged}"/>
-          <CheckBox Content="Нумеровать графику, ВР и СВР в правом верхнем углу общего PDF" IsChecked="{Binding NumberPages}"/>
-          <TextBlock Text="Добавляется только цифра, без рамки. Готовая ячейка номера определяется автоматически. Если её нет, используются отступы ниже. На ВР и СВР сигнальный штамп не ставится." Foreground="{DynamicResource Muted}" Margin="0,6,0,12"/>
+          <CheckBox Content="Нумеровать графику и выбранные ведомости в правом верхнем углу PDF" IsChecked="{Binding NumberPages}"/>
+          <WrapPanel Margin="24,4,0,0" IsEnabled="{Binding NumberPages}">
+            <CheckBox x:Name="NumberVrInput" Content="Нумеровать ВР" Click="NumberVr_Click" Margin="0,0,24,0"/>
+            <CheckBox x:Name="NumberSvrInput" Content="Нумеровать СВР" Click="NumberSvr_Click"/>
+          </WrapPanel>
+          <TextBlock Text="По умолчанию для стадии П нумерация ВР и СВР выключена, для стадии Р — включена. Ручной выбор сохраняется для проекта. Шрифт номеров — ЕСКД (ГОСТ 2.304-81)." Foreground="{DynamicResource Muted}" Margin="0,6,0,8"/>
+          <TextBlock Text="Добавляется только цифра, без рамки. Готовая ячейка номера определяется автоматически. Если её нет, используются отступы ниже. Отключённые номера не меняют сквозной счёт страниц. На ВР и СВР сигнальный штамп не ставится." Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
           <UniformGrid Columns="2">
             <StackPanel><TextBlock Text="Первый номер: 0 = автоматически (первая обложка не считается)"/><TextBox Text="{Binding FirstGraphicsNumber, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}"/></StackPanel>
             <StackPanel><TextBlock Text="Отступ номера сверху, мм"/><TextBox Text="{Binding NumberTopMm, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}"/></StackPanel>

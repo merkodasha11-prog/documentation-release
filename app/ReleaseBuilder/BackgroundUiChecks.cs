@@ -17,6 +17,18 @@ internal static class BackgroundUiChecks
         var root = Path.Combine(directory, "fixture", "02_РД", "Тест");
         Directory.CreateDirectory(Path.Combine(root, "PDF")); Directory.CreateDirectory(Path.Combine(root, "РЕД"));
         var store = new ProfileStore(Path.Combine(directory, "profiles.json"));
+        var numberingInspection = WorkspaceInspector.Inspect(root);
+        var pdPlan = new PlanWindow(numberingInspection with { Stage = Stage.Pd }, new());
+        var rdPlan = new PlanWindow(numberingInspection with { Stage = Stage.Rd }, new());
+        Require(pdPlan.NumberVrInput.IsChecked == false && pdPlan.NumberSvrInput.IsChecked == false, "PD numbering defaults not shown");
+        Require(rdPlan.NumberVrInput.IsChecked == true && rdPlan.NumberSvrInput.IsChecked == true, "RD numbering defaults not shown");
+        pdPlan.NumberVrInput.IsChecked = true;
+        pdPlan.NumberVrInput.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Require(pdPlan.Options.NumberVrPages == true && pdPlan.Options.NumberSvrPages is null, "VR click changed SVR default");
+        rdPlan.NumberSvrInput.IsChecked = false;
+        rdPlan.NumberSvrInput.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var savedPlan = new PlanWindow(numberingInspection with { Stage = Stage.Rd }, rdPlan.Options);
+        Require(savedPlan.NumberVrInput.IsChecked == true && savedPlan.NumberSvrInput.IsChecked == false, "Saved numbering overrides not restored");
         var text = "Сигнальный экземпляр\nДля согласования\nБез заключения";
         store.Save(new(root, Stage.Rd, true, true, "2", "2020-01-01", new() { Code = "ТЕСТ-КЖ1", StampText = text }));
         store.Save(new("C:/Unrelated", Stage.Pd, false, false, "", "2020-01-01", new() { Code = "UNRELATED" }));
@@ -42,6 +54,11 @@ internal static class BackgroundUiChecks
         foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
         {
             ThemeManager.Apply(theme, false);
+            var tabs = ((System.Windows.Controls.Grid)pdPlan.Content).Children.OfType<System.Windows.Controls.TabControl>().Single();
+            tabs.SelectedIndex = 3;
+            var numberingContent = (FrameworkElement)pdPlan.Content;
+            numberingContent.Measure(new Size(1000, 1250)); numberingContent.Arrange(new Rect(0, 0, 1000, 1250)); numberingContent.UpdateLayout();
+            Render(numberingContent, Path.Combine(directory, $"numbering-{theme}.png"));
             foreach (var width in new[] { 1120, 900 })
             {
                 var content = (FrameworkElement)reopened.Content;
@@ -70,7 +87,7 @@ internal static class BackgroundUiChecks
         File.WriteAllText(Path.Combine(directory, "verification.json"), JsonSerializer.Serialize(new {
             Today = DateTime.Today, ManualDate = chosenDate, SavedColorsVerified = true,
             TodayOnReopeningVerified = true, ManualDateOnRecheckVerified = true, UnrelatedProfilePreserved = true,
-            SourceReviewLayoutAndChoicesVerified = true, DetachedRendering = true, NativeWindowsShown = false
+            SourceReviewLayoutAndChoicesVerified = true, NumberingStageDefaultsAndOverridesVerified = true, DetachedRendering = true, NativeWindowsShown = false
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
     private static void Render(FrameworkElement element, string output)

@@ -11,6 +11,7 @@ internal static class Program
     {
         try
         {
+            if(args is ["--check-numbering", var numberingDirectory]) { NumberingChecks.Run(Path.GetFullPath(numberingDirectory)); return 0; }
             if(args is ["--check-source-folders"]) { SourceFolderChecks.Run(); return 0; }
             if(args is ["--check-missing-references"]) { MissingReferenceChecks.Run(); return 0; }
             if(args is ["--check-renamed-documents"]) { RenamedDocumentChecks.Run(); return 0; }
@@ -33,7 +34,7 @@ internal static class Program
                 var request=JsonSerializer.Deserialize<ReleaseRequest>(File.ReadAllText(Path.Combine(args[1],"request.json")))!;
                 var parts=request.Options.Blocks.Where(p=>p.Included).Select(p=>new PdfPart(p,Path.Combine(args[1],"parts",PlanService.OutputName(p,request.Options)))).ToArray();
                 Directory.CreateDirectory(args[2]);var pdf=Path.Combine(args[2],"preview.pdf");
-                PdfService.Assemble(parts,pdf,request.Options,false,request.AddVersion,request.Version,request.VersionDate,Console.WriteLine,CancellationToken.None);
+                PdfService.Assemble(parts,pdf,request.Options,false,request.AddVersion,request.Version,request.VersionDate,Console.WriteLine,CancellationToken.None,request.Workspace.Stage);
                 var preview=PdfService.PreviewStamps(parts,pdf,request.Options);
                 File.WriteAllText(Path.Combine(args[2],"preview.json"),JsonSerializer.Serialize(preview,new JsonSerializerOptions{WriteIndented=true}));
                 Console.WriteLine("Stamp pages="+preview.Pages.Count);return 0;
@@ -165,7 +166,7 @@ internal static class Program
                 var positionsIndex=Array.IndexOf(args,"--positions");
                 if(positionsIndex>=0) request.Options.StampPositions=JsonSerializer.Deserialize<Dictionary<string,StampPosition>>(File.ReadAllText(args[positionsIndex+1]))!;
                 var parts=request.Options.Blocks.Where(p=>p.Included).Select(p=>new PdfPart(p,Path.Combine(root,"parts",PlanService.OutputName(p,request.Options)))).ToArray();
-                var count=PdfService.Assemble(parts,args[2],request.Options,request.SignalStamp || args.Contains("--signal"),request.AddVersion,request.Version,request.VersionDate,Console.WriteLine,CancellationToken.None);
+                var count=PdfService.Assemble(parts,args[2],request.Options,request.SignalStamp || args.Contains("--signal"),request.AddVersion,request.Version,request.VersionDate,Console.WriteLine,CancellationToken.None,request.Workspace.Stage);
                 Console.WriteLine("Pages="+count+" PDF="+args[2]);
                 return 0;
             }

@@ -23,9 +23,13 @@ public partial class PlanWindow : Window
         Options = JsonSerializer.Deserialize<ReleaseOptions>(JsonSerializer.Serialize(options))!;
         PlanService.ReconcileSources(inspection, Options);
         DataContext = Options;
+        NumberVrInput.IsChecked = Options.NumberVrPages ?? inspection.Stage == Stage.Rd;
+        NumberSvrInput.IsChecked = Options.NumberSvrPages ?? inspection.Stage == Stage.Rd;
         blocks = new(Options.Blocks); BlocksGrid.ItemsSource = blocks;
         FormatInput.ItemsSource = new[] { "DXF", "DWG" }; FormatInput.SelectedItem = Options.PreferredCadFormat;
     }
+    private void NumberVr_Click(object sender, RoutedEventArgs e) => Options.NumberVrPages = NumberVrInput.IsChecked == true;
+    private void NumberSvr_Click(object sender, RoutedEventArgs e) => Options.NumberSvrPages = NumberSvrInput.IsChecked == true;
     private void Pick_Click(object sender, RoutedEventArgs e)
     {
         var name = (string)((Button)sender).Tag;

@@ -235,7 +235,7 @@ public sealed class ReleaseEngine
             {
                 Phase("Проверка положений сигнальных штампов",74);
                 var previewPath=Path.Combine(job,"stamp-preview.pdf");
-                PdfService.Assemble(orderedParts,previewPath,options,false,request.AddVersion,request.Version,request.VersionDate,Log,cancellation);
+                PdfService.Assemble(orderedParts,previewPath,options,false,request.AddVersion,request.Version,request.VersionDate,Log,cancellation,inspection.Stage);
                 var preview=PdfService.PreviewStamps(orderedParts,previewPath,options);
                 if(placeStamps is not null)
                 {
@@ -247,7 +247,7 @@ public sealed class ReleaseEngine
             }
             Phase("Сборка и оформление общего PDF", 78);
             var finalPdf = Path.Combine(pdfPackage, options.Code + ".pdf");
-            var pages = PdfService.Assemble(orderedParts, finalPdf, options, request.SignalStamp, request.AddVersion, request.Version, request.VersionDate, Log, cancellation);
+            var pages = PdfService.Assemble(orderedParts, finalPdf, options, request.SignalStamp, request.AddVersion, request.Version, request.VersionDate, Log, cancellation, inspection.Stage);
             Phase("Создание архива передачи", 88);
             var zip = Path.Combine(job, options.Code + ".zip");
             CreateEditableArchive(redPackage, zip, cancellation,nativeGraphics);

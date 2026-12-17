@@ -40,6 +40,16 @@ public sealed class ReleaseOptions
     public bool ReadyGraphicsAlreadyFormatted { get; set; }
     public bool ShowAutoCad { get; set; }
     public bool NumberPages { get; set; } = true;
+    // null follows the documentation stage; explicit choices persist per project.
+    public bool? NumberVrPages { get; set; }
+    public bool? NumberSvrPages { get; set; }
+    public bool ShouldNumber(BlockKind kind, Stage? stage) => NumberPages && kind switch
+    {
+        BlockKind.Graphics => true,
+        BlockKind.Vr => NumberVrPages ?? stage == Stage.Rd,
+        BlockKind.Svr => NumberSvrPages ?? stage == Stage.Rd,
+        _ => false
+    };
     public int FirstGraphicsNumber { get; set; }
     public double NumberRightMm { get; set; } = 3;
     public double NumberTopMm { get; set; } = 3;
