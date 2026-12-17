@@ -132,7 +132,7 @@ internal static class PdfService
         var existing = FindNumberCell(page);
         var rect = existing ?? new XRect(pageWidth - Mm(options.NumberRightMm + 9), Mm(options.NumberTopMm), Mm(9), Mm(5));
         // Add only the numeral. Never draw a box or cover the original frame/content.
-        gfx.DrawString(number.ToString(), NumberingFont.Create(), XBrushes.Black, rect, XStringFormats.Center);
+        gfx.DrawString(number.ToString(), NumberingFont.Create(options.NumberHeightMm), XBrushes.Black, rect, XStringFormats.Center);
         log($"Лист {number}: " + (existing is not null ? "готовая ячейка" : "поле по отступам") + $" ({rect.X * 25.4 / 72:F1}; {rect.Y * 25.4 / 72:F1} мм).");
     }
     internal static string StampKey(ReleaseBlock block,int pageIndex)=>block.Kind+":"+Path.GetFileName(block.Source).ToUpperInvariant()+":"+pageIndex;

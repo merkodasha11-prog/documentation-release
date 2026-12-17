@@ -112,6 +112,7 @@ public static partial class PlanService
         if (outputNames.Any(p => string.Equals(p, options.Code + ".pdf", StringComparison.OrdinalIgnoreCase))) errors.Add("Имя отдельного PDF совпадает с именем общего комплекта. Для графики выберите файл с отдельным именем, например «шифр.ГЧ.pdf».");
         if (options.NumberRightMm < 0 || options.NumberTopMm < 0 || options.StampRightMm < 0 || options.StampBottomMm < 0 || options.VersionTopMm < 0) errors.Add("Отступы оформления должны быть неотрицательными.");
         if (options.FirstGraphicsNumber < 0) errors.Add("Первый номер графического листа: 0 — автоматически, либо положительное число.");
+        if (!ReleaseOptions.IsValidNumberHeight(options.NumberHeightMm)) errors.Add("Высота цифр нумерации должна быть больше 0 и не более 50 мм.");
         if (options.FallbackMissingPlotStyles && (string.IsNullOrWhiteSpace(options.PlotStyle) || !options.PlotStyle.EndsWith(".ctb",StringComparison.OrdinalIgnoreCase))) errors.Add("Для замены отсутствующих CTB укажите таблицу стилей .ctb.");
         foreach (var image in options.OptionalMissingImages.Split([';', '\r', '\n'],StringSplitOptions.RemoveEmptyEntries).Select(p=>p.Trim()))
             if (Path.GetFileName(image)!=image || image.IndexOfAny(Path.GetInvalidFileNameChars())>=0 || !new[]{".png",".jpg",".jpeg",".tif",".tiff",".bmp",".gif"}.Contains(Path.GetExtension(image),StringComparer.OrdinalIgnoreCase))

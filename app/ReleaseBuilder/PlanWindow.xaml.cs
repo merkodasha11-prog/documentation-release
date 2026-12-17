@@ -91,6 +91,7 @@ public partial class PlanWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         BlocksGrid.CommitEdit(DataGridEditingUnit.Cell, true); BlocksGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        if (Validation.GetHasError(NumberHeightInput) || !ReleaseOptions.IsValidNumberHeight(Options.NumberHeightMm)) { ErrorText.Text = "Высота цифр должна быть больше 0 и не более 50 мм."; return; }
         if (HasValidationError(this)) { ErrorText.Text = "Проверьте числовые параметры: в выделенных полях неверные значения."; return; }
         Options.Code = Options.Code.Trim(); Options.PreferredCadFormat = FormatInput.SelectedItem as string ?? "DXF"; Options.Blocks = blocks.ToList();
         Options.ManualCode = !string.Equals(Options.Code, inspection.Code, StringComparison.OrdinalIgnoreCase);

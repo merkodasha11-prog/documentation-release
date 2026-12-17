@@ -1,12 +1,12 @@
 using System.Windows.Media;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
+using ReleaseBuilder.Core;
 
 namespace ReleaseBuilder.Engine;
 
 internal static class NumberingFont
 {
-    internal const double DigitHeightMm = 3.5;
     private static readonly Lazy<(string Family, bool NoSubsetting, double DigitHeightEm)> Selected = new(Find);
     private static (string Family, bool NoSubsetting, double DigitHeightEm) Find()
     {
@@ -27,11 +27,12 @@ internal static class NumberingFont
         }
         throw new InvalidOperationException("Для нумерации установите чертёжный TTF-шрифт ЕСКД: GOST type A Standard, GOST type AU или ESKD с разрешённым встраиванием в PDF.");
     }
-    internal static XFont Create()
+    internal static XFont Create(double digitHeightMm = ReleaseOptions.DefaultNumberHeightMm)
     {
+        if (!ReleaseOptions.IsValidNumberHeight(digitHeightMm)) throw new ArgumentOutOfRangeException(nameof(digitHeightMm), "Высота цифр должна быть больше 0 и не более 50 мм.");
         var selected = Selected.Value;
         // Calibrate the visible glyph height, not the em square/font line height.
-        var size = DigitHeightMm * 72 / 25.4 / selected.DigitHeightEm;
+        var size = digitHeightMm * 72 / 25.4 / selected.DigitHeightEm;
         return new XFont(selected.Family, size, XFontStyleEx.Regular,
             new XPdfFontOptions(PdfFontEncoding.Unicode, selected.NoSubsetting ? PdfFontEmbedding.EmbedCompleteFontFile : PdfFontEmbedding.TryComputeSubset));
     }

@@ -16,6 +16,8 @@ public sealed class ReleaseBlock
 
 public sealed class ReleaseOptions
 {
+    public const double DefaultNumberHeightMm = 3.5;
+    public static bool IsValidNumberHeight(double value) => double.IsFinite(value) && value > 0 && value <= 50;
     public SourceFolders SourceFolders { get; set; } = new();
     public string Code { get; set; } = "";
     public string? LastDetectedCode { get; set; }
@@ -40,6 +42,7 @@ public sealed class ReleaseOptions
     public bool ReadyGraphicsAlreadyFormatted { get; set; }
     public bool ShowAutoCad { get; set; }
     public bool NumberPages { get; set; } = true;
+    public double NumberHeightMm { get; set; } = DefaultNumberHeightMm;
     // null follows the documentation stage; explicit choices persist per project.
     public bool? NumberVrPages { get; set; }
     public bool? NumberSvrPages { get; set; }

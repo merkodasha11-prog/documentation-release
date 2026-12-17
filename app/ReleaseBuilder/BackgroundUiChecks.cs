@@ -29,6 +29,37 @@ internal static class BackgroundUiChecks
         rdPlan.NumberSvrInput.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         var savedPlan = new PlanWindow(numberingInspection with { Stage = Stage.Rd }, rdPlan.Options);
         Require(savedPlan.NumberVrInput.IsChecked == true && savedPlan.NumberSvrInput.IsChecked == false, "Saved numbering overrides not restored");
+        void HeightText(PlanWindow plan, string value)
+        {
+            var content = (System.Windows.Controls.Grid)plan.Content;
+            content.Children.OfType<System.Windows.Controls.TabControl>().Single().SelectedIndex = 3;
+            content.Measure(new Size(1000, 1250)); content.Arrange(new Rect(0, 0, 1000, 1250)); content.UpdateLayout();
+            plan.NumberHeightInput.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)!.UpdateTarget();
+            plan.NumberHeightInput.Text = value;
+            plan.NumberHeightInput.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)!.UpdateSource();
+        }
+        Require(pdPlan.Options.NumberHeightMm == 3.5, "Default numbering height changed");
+        HeightText(pdPlan, "4,5");
+        Require(pdPlan.Options.NumberHeightMm == 4.5 && !System.Windows.Controls.Validation.GetHasError(pdPlan.NumberHeightInput), "Decimal comma was not accepted");
+        HeightText(rdPlan, "2.5");
+        Require(rdPlan.Options.NumberHeightMm == 2.5 && pdPlan.Options.NumberHeightMm == 4.5, "Decimal point failed or project sizes leaked");
+        var sizeStore = new ProfileStore(Path.Combine(directory, "number-size-profiles.json"));
+        sizeStore.Save(new(root, Stage.Pd, false, false, "", "", pdPlan.Options));
+        sizeStore.Save(new(root + "-other", Stage.Rd, false, false, "", "", rdPlan.Options));
+        var reopenedSize = new PlanWindow(numberingInspection, sizeStore.Load().Single(p => p.Root == root).Release!);
+        Require(reopenedSize.Options.NumberHeightMm == 4.5, "Reopening lost the project height");
+        foreach (var invalid in new[] { "0", "-1", "51", "NaN", "Infinity", "ошибка", "" })
+        {
+            HeightText(reopenedSize, invalid);
+            Require(System.Windows.Controls.Validation.GetHasError(reopenedSize.NumberHeightInput), "Invalid size did not flag the field");
+            ((System.Windows.Controls.Grid)reopenedSize.Content).Children.OfType<System.Windows.Controls.TabControl>().Single().SelectedIndex = 0;
+            var saveButton = ((System.Windows.Controls.Grid)reopenedSize.Content).Children.OfType<System.Windows.Controls.StackPanel>()
+                .SelectMany(p => p.Children.OfType<System.Windows.Controls.Button>()).Single(b => (string)b.Content == "Сохранить состав");
+            saveButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Require(reopenedSize.ErrorText.Text.Contains("Высота цифр"), "Invalid height was not blocked while another tab was selected");
+        }
+        HeightText(reopenedSize, "3,5");
+        Require(!System.Windows.Controls.Validation.GetHasError(reopenedSize.NumberHeightInput) && reopenedSize.Options.NumberHeightMm == 3.5, "Corrected height remained invalid");
         var text = "Сигнальный экземпляр\nДля согласования\nБез заключения";
         store.Save(new(root, Stage.Rd, true, true, "2", "2020-01-01", new() { Code = "ТЕСТ-КЖ1", StampText = text }));
         store.Save(new("C:/Unrelated", Stage.Pd, false, false, "", "2020-01-01", new() { Code = "UNRELATED" }));
@@ -87,7 +118,8 @@ internal static class BackgroundUiChecks
         File.WriteAllText(Path.Combine(directory, "verification.json"), JsonSerializer.Serialize(new {
             Today = DateTime.Today, ManualDate = chosenDate, SavedColorsVerified = true,
             TodayOnReopeningVerified = true, ManualDateOnRecheckVerified = true, UnrelatedProfilePreserved = true,
-            SourceReviewLayoutAndChoicesVerified = true, NumberingStageDefaultsAndOverridesVerified = true, DetachedRendering = true, NativeWindowsShown = false
+            SourceReviewLayoutAndChoicesVerified = true, NumberingStageDefaultsAndOverridesVerified = true, NumberHeightCommaAndPointVerified = true,
+            NumberHeightSavedPerProjectVerified = true, InvalidNumberHeightCannotBeSaved = true, DetachedRendering = true, NativeWindowsShown = false
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
     private static void Render(FrameworkElement element, string output)
